@@ -3,6 +3,7 @@ import { basename, dirname, posix, resolve, sep } from "node:path";
 import { eq } from "drizzle-orm";
 import type { Db } from "@/lib/db/client";
 import { type Asset, assets, usages } from "@/lib/db/schema";
+import { createReferenceMatcher } from "@/lib/indexer/reference-match";
 import {
   gitAdd,
   gitCheckoutPaths,
@@ -91,6 +92,14 @@ export async function executeRename(input: ExecuteInput): Promise<ExecuteResult>
     );
   }
 
+  const indexedNames = db
+    .select({ name: assets.name })
+    .from(assets)
+    .where(eq(assets.sourceId, sourceId))
+    .all()
+    .map((a) => a.name);
+  const findReferences = createReferenceMatcher([...indexedNames, newName]);
+
   const fileEdits = groupByFile(selected);
   const editedFiles: string[] = [];
   const staleRefs: StaleRef[] = [];
@@ -133,7 +142,6 @@ export async function executeRename(input: ExecuteInput): Promise<ExecuteResult>
       const absFile = group.absPath !== "" ? group.absPath : resolve(sourceRoot, relPath);
       const source = await readFile(absFile, "utf8");
       const lines = source.split("\n");
-      const needleLc = asset.name.toLowerCase();
       let changed = false;
 
       for (const u of group.rows) {
@@ -143,13 +151,15 @@ export async function executeRename(input: ExecuteInput): Promise<ExecuteResult>
           staleRefs.push({ usageId: u.id, relPath, line: u.line });
           continue;
         }
-        const hitIdx = original.toLowerCase().indexOf(needleLc);
-        if (hitIdx < 0) {
+        const reference = findReferences(original).find((r) => r.name === asset.name);
+        if (!reference) {
           staleRefs.push({ usageId: u.id, relPath, line: u.line });
           continue;
         }
         const replaced =
-          original.slice(0, hitIdx) + newName + original.slice(hitIdx + asset.name.length);
+          original.slice(0, reference.index) +
+          reference.encode(newName) +
+          original.slice(reference.index + reference.length);
         lines[lineIdx] = replaced;
         updatedSnippets.set(u.id, replaced.slice(0, 200));
         changed = true;

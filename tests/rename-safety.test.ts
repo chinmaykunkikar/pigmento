@@ -4,6 +4,8 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
+import { scanUsages } from "@/lib/indexer/usage";
+import { rebuildUsages } from "@/lib/indexer/usage-store";
 import { executeRename, RenameError } from "@/lib/rename/execute";
 import { createTempGitRepo, type TempGitRepo } from "./helpers/temp-git";
 import { createTestDb, seedAsset, seedSource, type TestDb } from "./helpers/test-db";
@@ -163,5 +165,70 @@ describe("executeRename safety", () => {
     expect(readFileSync(join(repo.dir, "icons/home.svg"), "utf8")).toBe(SVG);
     expect(repo.git("log", "-1", "--format=%s")).toContain("rename:");
     expect(repo.git("status", "--porcelain")).toBe("");
+  });
+
+  it.each([
+    [
+      "a longer name on the same line",
+      "image.png",
+      ["hero image.png"],
+      '<img srcset="/hero image.png 1x, /image.png 2x">',
+      "cover.png",
+      '<img srcset="/hero image.png 1x, /cover.png 2x">',
+    ],
+    [
+      "a hyphenated name on the same line",
+      "image.png",
+      ["my-image.png"],
+      '<img srcset="/my-image.png 1x, /image.png 2x">',
+      "cover.png",
+      '<img srcset="/my-image.png 1x, /cover.png 2x">',
+    ],
+    [
+      "an encoded reference",
+      "hero image.png",
+      [],
+      "![Hero](/hero%20image.png)",
+      "big hero.png",
+      "![Hero](/big%20hero.png)",
+    ],
+    [
+      "a new name that contains the old one",
+      "image.png",
+      [],
+      '<img src="/image.png" srcset="/image.png 2x">',
+      "new image.png",
+      '<img src="/new image.png" srcset="/new image.png 2x">',
+    ],
+  ])("edits only the right reference: %s", async (_label, name, others, line, newName, expected) => {
+    for (const n of [name, ...others]) repo.write(`icons/${n}`, n);
+    repo.write("src/page.md", `${line}\n`);
+    repo.commit("seed repo");
+    const source = seedSource(t.db, repo.dir);
+    const seeded = [name, ...others].map((n) =>
+      seedAsset(t.db, source.id, { name: n, absPath: join(repo.dir, "icons", n) }),
+    );
+    const [asset] = seeded;
+    if (!asset) throw new Error("failed to seed asset");
+    const hits = await scanUsages({
+      sourceId: source.id,
+      codeRoots: [repo.dir],
+      ignore: [],
+      assets: seeded,
+      maxHitsPerAsset: 50,
+    });
+    rebuildUsages(t.db, source.id, hits);
+
+    await executeRename({
+      db: t.db,
+      asset,
+      sourceRoot: repo.dir,
+      sourceId: source.id,
+      newNameRaw: newName,
+      acceptedUsageIds: "all",
+      skipStale: false,
+    });
+
+    expect(readFileSync(join(repo.dir, "src/page.md"), "utf8")).toBe(`${expected}\n`);
   });
 });
