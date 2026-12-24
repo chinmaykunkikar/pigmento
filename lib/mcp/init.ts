@@ -6,14 +6,8 @@ const START = "<!-- pigmento:start -->";
 const END = "<!-- pigmento:end -->";
 
 const BLOCK = `${START}
-## Design ground truth (pigmento)
-Before writing colors, typography, or icons, consult the pigmento MCP server for this repo:
-- resolve_token_for_value — snap a raw color to the nearest existing token
-- find_similar_asset — check whether an icon/image already exists before adding one
-- list_drift — near-miss colors/type already in the codebase
-- get_palette / get_typography_scale — the design system derived from the code
-
-CLI: \`pigmento context\` (digest), \`pigmento check --json\` (advisory drift).
+## Icons and images (pigmento)
+Before adding an icon or image, call find_similar_asset on the pigmento MCP server to check whether this repo already has one like it. Reuse that file if so.
 ${END}`;
 
 export function renderBlock(): string {

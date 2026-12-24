@@ -20,7 +20,7 @@ vi.mock("@/lib/indexer/fts", async (importOriginal) => {
 });
 
 const FIXTURES = resolve(import.meta.dirname, "fixtures/svg");
-const config = ConfigSchema.parse({ codeRoots: [], clip: { enabled: false } });
+const config = ConfigSchema.parse({ codeRoots: [] });
 
 let cleanups: (() => void)[] = [];
 

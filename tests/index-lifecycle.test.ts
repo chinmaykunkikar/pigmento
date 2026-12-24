@@ -21,7 +21,7 @@ import { createTestDb, seedSource, type TestDb } from "./helpers/test-db";
 const FIXTURES = resolve(import.meta.dirname, "fixtures/svg");
 const DEAD_PID = 4_000_000;
 
-const config = ConfigSchema.parse({ codeRoots: [], clip: { enabled: false } });
+const config = ConfigSchema.parse({ codeRoots: [] });
 
 let cleanups: (() => void)[] = [];
 

@@ -1,26 +1,15 @@
-import { and, asc, count, desc, eq, gt, like, ne } from "drizzle-orm";
+import { and, asc, count, eq, gt, like, ne } from "drizzle-orm";
 import { jaccard, sharedTokens, tokenize } from "@/lib/indexer/name-tokens";
 import { hamming as hammingDistance } from "@/lib/indexer/phash";
 import { parsePixelSuffix, pixelSizeFromPath } from "@/lib/indexer/variants";
+import type { AssetRef } from "@/lib/plan/schema";
 import type { Db } from "../client";
 import { type Asset, assets, clusterMembers, clusters, usages } from "../schema";
+import { getAssetRefs } from "./assets";
 
-export type ClusterMemberSummary = {
-  assetId: number;
-  role: "canonical" | "member";
-  hamming: number | null;
-  name: string;
-  relPath: string;
-  ext: string;
-  size: number;
-};
-
-export type ClusterDetail = {
-  id: number;
-  kind: "name" | "hash" | "phash";
+export type ExactCopies = {
   key: string;
-  size: number;
-  members: ClusterMemberSummary[];
+  members: (AssetRef & { role: "canonical" | "member" })[];
 };
 
 export type NearDuplicate = {
@@ -52,7 +41,7 @@ export type SizeVariant = {
 export type AssetDetail = {
   asset: Asset;
   usageCount: number;
-  clusters: ClusterDetail[];
+  exactCopies: ExactCopies | null;
   nearDuplicates: NearDuplicate[];
   nameSiblings: NameSibling[];
   sizeVariants: SizeVariant[];
@@ -81,70 +70,47 @@ export function findAssetDetail(db: Db, id: number): AssetDetail | null {
     { n: number },
   ];
 
-  const memberships = db
-    .select({
-      clusterId: clusterMembers.clusterId,
-      hamming: clusterMembers.hamming,
-      kind: clusters.kind,
-      key: clusters.key,
-      size: clusters.size,
-    })
-    .from(clusterMembers)
-    .innerJoin(clusters, eq(clusters.id, clusterMembers.clusterId))
-    .where(eq(clusterMembers.assetId, id))
-    .all();
-
-  const clusterDetails: ClusterDetail[] = memberships
-    .filter((m) => m.kind !== "phash")
-    .map((m) => {
-      const rows = db
-        .select({
-          assetId: clusterMembers.assetId,
-          role: clusterMembers.role,
-          hamming: clusterMembers.hamming,
-          name: assets.name,
-          relPath: assets.relPath,
-          ext: assets.ext,
-          size: assets.size,
-        })
-        .from(clusterMembers)
-        .innerJoin(assets, eq(assets.id, clusterMembers.assetId))
-        .where(eq(clusterMembers.clusterId, m.clusterId))
-        .orderBy(desc(clusterMembers.role), asc(assets.relPath))
-        .all();
-
-      return {
-        id: m.clusterId,
-        kind: m.kind as ClusterDetail["kind"],
-        key: m.key,
-        size: m.size,
-        members: rows.map((r) => ({
-          assetId: r.assetId,
-          role: r.role as "canonical" | "member",
-          hamming: r.hamming,
-          name: r.name,
-          relPath: r.relPath,
-          ext: r.ext,
-          size: r.size,
-        })),
-      };
-    });
-
+  const exactCopies = findExactCopies(db, id);
   const nearDuplicates = findNearDuplicates(db, asset);
   const nearDupIds = new Set(nearDuplicates.map((d) => d.assetId));
-  const hashDupIds = new Set(
-    clusterDetails.filter((c) => c.kind === "hash").flatMap((c) => c.members.map((m) => m.assetId)),
-  );
-  const nameSiblings = findNameSiblings(db, asset, new Set([...nearDupIds, ...hashDupIds]));
+  const exactIds = exactCopies?.members.map((m) => m.assetId) ?? [];
+  const nameSiblings = findNameSiblings(db, asset, new Set([...nearDupIds, ...exactIds]));
   const sizeVariants = findSizeVariants(db, asset);
 
   return {
     asset,
     usageCount: n,
-    clusters: clusterDetails,
+    exactCopies,
     nearDuplicates,
     nameSiblings,
     sizeVariants,
+  };
+}
+
+function findExactCopies(db: Db, assetId: number): ExactCopies | null {
+  const cluster = db
+    .select({ id: clusters.id, key: clusters.key })
+    .from(clusterMembers)
+    .innerJoin(clusters, eq(clusters.id, clusterMembers.clusterId))
+    .where(and(eq(clusterMembers.assetId, assetId), eq(clusters.kind, "hash")))
+    .get();
+  if (!cluster) return null;
+
+  const members = db
+    .select({ assetId: clusterMembers.assetId })
+    .from(clusterMembers)
+    .innerJoin(assets, eq(assets.id, clusterMembers.assetId))
+    .where(and(eq(clusterMembers.clusterId, cluster.id), eq(assets.contentHash, cluster.key)))
+    .orderBy(asc(clusterMembers.role), asc(assets.relPath))
+    .all();
+  const ids = members.map((m) => m.assetId);
+  if (ids.length < 2 || !ids.includes(assetId)) return null;
+  return {
+    key: cluster.key,
+    members: getAssetRefs(db, ids).map((r) => ({
+      ...r,
+      role: r.assetId === ids[0] ? "canonical" : "member",
+    })),
   };
 }
 

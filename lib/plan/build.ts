@@ -1,28 +1,18 @@
-import type { ExactGroup } from "@/lib/db/queries/duplicates";
-import type { MergeExactAction } from "@/lib/plan/schema";
+import type { ExactCopies } from "@/lib/db/queries/asset-detail";
+import type { AssetRef, MergeExactAction } from "@/lib/plan/schema";
 
-export function mergeExactActionFromGroup(group: ExactGroup): MergeExactAction {
-  const canonical = group.members.find((m) => m.assetId === group.canonicalId);
+export function mergeExactAction(copies: ExactCopies): MergeExactAction {
+  const refs = copies.members.map(({ role: _role, ...ref }): AssetRef => ref);
+  const keepIndex = Math.max(
+    0,
+    copies.members.findIndex((m) => m.role === "canonical"),
+  );
   return {
-    id: `merge-exact:${group.id}`,
+    id: `merge-exact:${copies.key}`,
     kind: "merge-exact",
     createdAt: Date.now(),
-    hashKey: group.key,
-    keep: {
-      assetId: group.canonicalId,
-      relPath: canonical?.relPath ?? group.canonicalName,
-      name: group.canonicalName,
-      size: group.perFileSize,
-      usageCount: canonical?.usageCount ?? 0,
-    },
-    drop: group.members
-      .filter((m) => m.assetId !== group.canonicalId)
-      .map((m) => ({
-        assetId: m.assetId,
-        relPath: m.relPath,
-        name: m.name,
-        size: m.size,
-        usageCount: m.usageCount,
-      })),
+    hashKey: copies.key,
+    keep: refs[keepIndex] as AssetRef,
+    drop: refs.filter((_, i) => i !== keepIndex),
   };
 }

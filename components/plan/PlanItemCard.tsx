@@ -27,7 +27,7 @@ export function PlanItemCard({ action, onRemove }: Props) {
       </div>
 
       <div className="flex flex-col">
-        {action.kind === "merge-exact" || action.kind === "merge-cluster" ? (
+        {action.kind === "merge-exact" ? (
           <Row
             kind="keep"
             relPath={action.keep.relPath}
@@ -52,16 +52,6 @@ export function PlanItemCard({ action, onRemove }: Props) {
               />
             ))}
           </>
-        ) : action.kind === "rename-asset" ? (
-          <>
-            <Row
-              kind="from"
-              relPath={action.asset.relPath}
-              size={action.asset.size}
-              refs={action.asset.usageCount}
-            />
-            <Row kind="to" relPath={action.newRelPath} size={action.asset.size} refs={0} />
-          </>
         ) : (
           action.drop.map((d) => (
             <Row
@@ -78,23 +68,14 @@ export function PlanItemCard({ action, onRemove }: Props) {
   );
 }
 
+const KIND_CHIPS: Record<PlanAction["kind"], { label: string; tone: string }> = {
+  "merge-exact": { label: "MERGE EXACT", tone: "bg-accent-bg text-accent-text" },
+  "review-group": { label: "REVIEW", tone: "bg-warn-bg text-warn" },
+  "delete-unused": { label: "DELETE", tone: "bg-danger-bg text-danger" },
+};
+
 function KindChip({ kind }: { kind: PlanAction["kind"] }) {
-  const label =
-    kind === "merge-exact"
-      ? "MERGE EXACT"
-      : kind === "merge-cluster"
-        ? "MERGE CLUSTER"
-        : kind === "review-group"
-          ? "REVIEW"
-          : kind === "rename-asset"
-            ? "RENAME"
-            : "DELETE";
-  const tone =
-    kind === "delete-unused"
-      ? "bg-danger-bg text-danger"
-      : kind === "review-group"
-        ? "bg-warn-bg text-warn"
-        : "bg-accent-bg text-accent-text";
+  const { label, tone } = KIND_CHIPS[kind];
   return (
     <span
       className={cn(
@@ -107,51 +88,33 @@ function KindChip({ kind }: { kind: PlanAction["kind"] }) {
   );
 }
 
+const ROW_TONES = {
+  keep: "text-ok",
+  drop: "text-warn",
+  delete: "text-danger",
+  review: "text-warn",
+};
+
 function Row({
   kind,
   relPath,
   size,
   refs,
 }: {
-  kind: "keep" | "drop" | "delete" | "review" | "from" | "to";
+  kind: keyof typeof ROW_TONES;
   relPath: string;
   size: number;
   refs: number;
 }) {
-  const kindLabel =
-    kind === "keep"
-      ? "KEEP"
-      : kind === "delete"
-        ? "DELETE"
-        : kind === "review"
-          ? "REVIEW"
-          : kind === "from"
-            ? "FROM"
-            : kind === "to"
-              ? "TO"
-              : "DROP";
-  const kindClass =
-    kind === "keep"
-      ? "text-ok"
-      : kind === "delete"
-        ? "text-danger"
-        : kind === "review"
-          ? "text-warn"
-          : kind === "from"
-            ? "text-text-3"
-            : kind === "to"
-              ? "text-accent-text"
-              : "text-warn";
-  const showRefs = kind !== "to";
   return (
     <div className="flex items-center gap-2 border-divider border-b px-3 py-1.5 last:border-b-0">
       <span
         className={cn(
           "w-14 flex-shrink-0 font-mono text-3xs font-semibold uppercase tracking-wider",
-          kindClass,
+          ROW_TONES[kind],
         )}
       >
-        {kindLabel}
+        {kind}
       </span>
       <span className="min-w-0 flex-1 truncate font-mono text-xs text-text-2" title={relPath}>
         {relPath}
@@ -160,7 +123,7 @@ function Row({
         {formatBytes(size)}
       </span>
       <span className="w-14 flex-shrink-0 text-right font-mono text-xs text-text-3 tabular-nums">
-        {showRefs ? `${refs} ref${refs === 1 ? "" : "s"}` : ""}
+        {refs} ref{refs === 1 ? "" : "s"}
       </span>
     </div>
   );

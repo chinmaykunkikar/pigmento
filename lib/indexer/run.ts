@@ -6,14 +6,9 @@ import type { Db } from "../db/client";
 import { type Asset, assets, type NewAsset, type Source, sources } from "../db/schema";
 import { FailureLog } from "./attempt";
 import { categorize } from "./category";
-import { runClipStage } from "./clip";
 import { hashCluster } from "./cluster-hash";
-import { nameCluster } from "./cluster-name";
-import { phashCluster } from "./cluster-phash";
 import { rebuildClusters } from "./cluster-store";
 import { dominantColor } from "./color";
-import { clusterColors } from "./color-cluster";
-import { extractColors } from "./color-extract";
 import { deleteMissing } from "./delete";
 import { emitStage } from "./events";
 import { ensureFts, ensureViews, rebuildFts } from "./fts";
@@ -25,11 +20,7 @@ import { computePhash, popcountHex } from "./phash";
 import { Progress } from "./progress";
 import { acquireRun, completeRun } from "./run-registry";
 import { scan } from "./scan";
-import { rebuildStyleClusters } from "./style-cluster-store";
-import { rebuildStyleUsages } from "./style-usage-store";
 import { parseSvg } from "./svg";
-import { clusterTypography, type TypeValueCount } from "./type-cluster";
-import { extractTypography } from "./type-extract";
 import { bulkUpsert } from "./upsert";
 import { scanUsages } from "./usage";
 import { rebuildUsages } from "./usage-store";
@@ -215,24 +206,6 @@ async function runStages(opts: IndexerOptions): Promise<void> {
     return { result: rows, detail: `${rows.length} rows` };
   });
 
-  await stage(progress, sourceId, "clip", async () => {
-    const res = await runClipStage(db, sourceId, { full, enabled: config.clip.enabled });
-    if (res.skippedDisabled) {
-      return { result: res, detail: "disabled (set clip.enabled in pigmento.config.ts)" };
-    }
-    if (res.skippedModelUnavailable) {
-      return { result: res, detail: `model unavailable, skipped (${res.modelError})` };
-    }
-    const parts = [`${res.embedded} embedded`];
-    if (res.degenerate > 0) parts.push(`${res.degenerate} degenerate`);
-    if (res.failed > 0) parts.push(res.failures.summary());
-    return {
-      result: res,
-      detail: `${parts.join(", ")} of ${res.processed} targeted`,
-      failures: res.failures.sample(),
-    };
-  });
-
   await stage(progress, sourceId, "usage-scan", async () => {
     const hits = await scanUsages({
       sourceId,
@@ -246,98 +219,15 @@ async function runStages(opts: IndexerOptions): Promise<void> {
   });
 
   await stage(progress, sourceId, "cluster", () => {
-    const nameIt = nameCluster(allAssets.map((a) => ({ id: a.id, stem: a.stem })));
-    const hashIt = hashCluster(
+    const exactCopies = hashCluster(
       allAssets.map((a) => ({ id: a.id, contentHash: a.contentHash, relPath: a.relPath })),
     );
-    const phashIt = phashCluster(
-      allAssets
-        .filter((a): a is Asset & { phash: string } => !!a.phash)
-        .map((a) => ({ id: a.id, ext: a.ext, phash: a.phash })),
-      config.phash.maxHamming,
-    );
-    const counts = rebuildClusters(db, sourceId, nameIt, hashIt, phashIt);
+    rebuildClusters(db, sourceId, exactCopies);
     return {
-      result: counts,
-      detail: `name=${counts.name} hash=${counts.hash} phash=${counts.phash}`,
+      result: exactCopies.length,
+      detail: `${exactCopies.length} sets of exact copies`,
     };
   });
-
-  const colorHits = await softStage(progress, sourceId, "color-extract", async () => {
-    // purge-on-failure (OV-1b): a throw before the rebuild would otherwise leave
-    // the prior run's rows reading as stale-fresh, so empty the kind instead.
-    try {
-      const hits = await extractColors({
-        sourceId,
-        codeRoots: [source.root, ...config.codeRoots],
-        ignore: config.ignore,
-        assets: allAssets,
-      });
-      const n = rebuildStyleUsages(db, sourceId, "color", hits);
-      const resolved = hits.filter((h) => h.normalizedValue !== null).length;
-      return { result: hits, detail: `${n} usages, ${resolved} resolved` };
-    } catch (err) {
-      rebuildStyleUsages(db, sourceId, "color", []);
-      throw err;
-    }
-  });
-
-  if (colorHits) {
-    await softStage(progress, sourceId, "color-cluster", () => {
-      try {
-        const counts = new Map<string, number>();
-        for (const h of colorHits) {
-          if (!h.normalizedValue) continue;
-          counts.set(h.normalizedValue, (counts.get(h.normalizedValue) ?? 0) + 1);
-        }
-        const clusters = clusterColors([...counts].map(([color, count]) => ({ color, count })));
-        const n = rebuildStyleClusters(db, sourceId, "color", clusters);
-        const neutral = clusters.filter((c) => c.neutral).length;
-        return { result: n, detail: `${n} near-miss clusters (${neutral} neutral)` };
-      } catch (err) {
-        rebuildStyleClusters(db, sourceId, "color", []);
-        throw err;
-      }
-    });
-  }
-
-  const typeHits = await softStage(progress, sourceId, "type-extract", async () => {
-    try {
-      const hits = await extractTypography({
-        sourceId,
-        codeRoots: [source.root, ...config.codeRoots],
-        ignore: config.ignore,
-      });
-      const n = rebuildStyleUsages(db, sourceId, "type", hits);
-      const resolved = hits.filter((h) => h.normalizedValue !== null).length;
-      return { result: hits, detail: `${n} usages, ${resolved} resolved` };
-    } catch (err) {
-      rebuildStyleUsages(db, sourceId, "type", []);
-      throw err;
-    }
-  });
-
-  if (typeHits) {
-    await softStage(progress, sourceId, "type-cluster", () => {
-      try {
-        const counts = new Map<string, TypeValueCount>();
-        for (const h of typeHits) {
-          const axis = h.axis;
-          if (!h.normalizedValue || (axis !== "size" && axis !== "family")) continue;
-          const key = `${axis} ${h.normalizedValue}`;
-          const cur = counts.get(key);
-          if (cur) cur.count++;
-          else counts.set(key, { axis, value: h.normalizedValue, count: 1 });
-        }
-        const clusters = clusterTypography([...counts.values()]);
-        const n = rebuildStyleClusters(db, sourceId, "type", clusters);
-        return { result: n, detail: `${n} near-miss clusters` };
-      } catch (err) {
-        rebuildStyleClusters(db, sourceId, "type", []);
-        throw err;
-      }
-    });
-  }
 
   await stage(progress, sourceId, "fts", () => {
     rebuildFts(db);
@@ -381,36 +271,4 @@ async function stage<T>(
     ...(failures && failures.length > 0 ? { failures } : {}),
   });
   return result;
-}
-
-// Non-fatal stage (design S2): a throw marks the stage failed-and-skipped with
-// observable detail, and the rest of the run continues. Style stages use this
-// so a color-extraction bug never aborts a completed image index.
-async function softStage<T>(
-  progress: Progress,
-  sourceId: number,
-  name: string,
-  fn: () => Promise<StageOutput<T>> | StageOutput<T>,
-): Promise<T | null> {
-  progress.start(name);
-  emitStage({ type: "stage-start", sourceId, stage: name });
-  const t0 = Date.now();
-  try {
-    const { result, detail, failures } = await fn();
-    progress.end(name, detail);
-    emitStage({
-      type: "stage-end",
-      sourceId,
-      stage: name,
-      detail,
-      ms: Date.now() - t0,
-      ...(failures && failures.length > 0 ? { failures } : {}),
-    });
-    return result;
-  } catch (err) {
-    const detail = `FAILED: ${err instanceof Error ? err.message : String(err)}`;
-    progress.end(name, detail);
-    emitStage({ type: "stage-end", sourceId, stage: name, detail, ms: Date.now() - t0 });
-    return null;
-  }
 }

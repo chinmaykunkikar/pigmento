@@ -1,24 +1,17 @@
 import { readFile, stat } from "node:fs/promises";
 import { basename, resolve } from "node:path";
-import { Command, Option } from "commander";
+import { Command } from "commander";
 import { loadConfig } from "@/lib/config/load";
 import { getDb } from "@/lib/db/client";
 import { countAssets } from "@/lib/db/queries/assets";
-import { addSource, getSource, listSources } from "@/lib/db/queries/sources";
+import { addSource, listSources } from "@/lib/db/queries/sources";
 import { runIndexer } from "@/lib/indexer/run";
 import { isAllowedExt } from "@/lib/match/ext";
 import { matchFile } from "@/lib/match/find";
-import { runCheck } from "@/lib/mcp/check";
-import { buildContextDigest } from "@/lib/mcp/context";
 import { runInit } from "@/lib/mcp/init";
 import { readToolLogTail } from "@/lib/mcp/log";
 import { repoRootOf } from "@/lib/mcp/repo";
 import { runMcpServer } from "@/lib/mcp/server";
-import { resolveRepoSource } from "@/lib/mcp/source";
-import { writePlanArtifacts } from "@/lib/plan/dispatch/artifacts";
-import { checkHarness } from "@/lib/plan/dispatch/registry";
-import type { DispatchEvent, DispatchHarnessName, RunnableMode } from "@/lib/plan/dispatch/types";
-import { planSchema } from "@/lib/plan/schema";
 import { version } from "@/lib/version";
 
 const out = (s: string) => process.stdout.write(`${s}\n`);
@@ -28,7 +21,7 @@ const program = new Command();
 
 program
   .name("pigmento")
-  .description("pigmento · the asset manager for your codebase")
+  .description("pigmento · find out whether your codebase already has an icon")
   .version(version);
 
 program
@@ -116,77 +109,6 @@ sourceCmd
     }
   });
 
-const planCmd = program.command("plan").description("Work with cleanup plans");
-
-planCmd
-  .command("send <plan-file>")
-  .description("Send a saved plan to an agent harness")
-  .addOption(
-    new Option("-m, --mode <mode>", "dispatch mode")
-      .choices(["dry-run", "patch", "open-pr"])
-      .default("patch"),
-  )
-  .addOption(
-    new Option("-H, --harness <harness>", "agent harness")
-      .choices(["claude-code", "devin", "codex-cli"])
-      .default("claude-code"),
-  )
-  .action(
-    async (
-      planFile: string,
-      opts: { mode: RunnableMode | "dry-run"; harness: DispatchHarnessName },
-    ) => {
-      const abs = resolve(planFile);
-      const raw = await readFile(abs, "utf8").catch(() => null);
-      if (!raw) {
-        err(`plan file not found: ${abs}`);
-        process.exit(1);
-      }
-      const parsed = planSchema.safeParse(JSON.parse(raw));
-      if (!parsed.success) {
-        err(`invalid plan: ${parsed.error.issues[0]?.message ?? "unknown"}`);
-        process.exit(1);
-      }
-      const plan = parsed.data;
-      const db = getDb();
-      const source = getSource(db, plan.sourceId);
-      if (!source) {
-        err(`source ${plan.sourceId} not found in db`);
-        process.exit(1);
-      }
-
-      const artifacts = await writePlanArtifacts(plan, source.root, opts.mode);
-      out(`wrote ${artifacts.jsonPath}`);
-      out(`wrote ${artifacts.promptPath}`);
-
-      if (opts.mode === "dry-run") {
-        out(`dry-run complete. prompt: ${artifacts.promptPath}`);
-        return;
-      }
-
-      const { harness, readiness } = await checkHarness(opts.harness, opts.mode);
-      if (!harness || !readiness.ready) {
-        err(readiness.ready ? `${opts.harness} adapter missing` : readiness.reason);
-        process.exit(1);
-      }
-
-      const ac = new AbortController();
-      process.on("SIGINT", () => ac.abort());
-      process.on("SIGTERM", () => ac.abort());
-
-      let exitCode = 0;
-      for await (const ev of harness.run(
-        { plan, mode: opts.mode, cwd: source.root, planDir: artifacts.dir },
-        ac.signal,
-      )) {
-        printEvent(ev);
-        if (ev.type === "done") exitCode = ev.exitCode;
-        if (ev.type === "error") exitCode = 1;
-      }
-      process.exit(exitCode);
-    },
-  );
-
 program
   .command("match <file>")
   .description("Find matches for a file in an indexed source")
@@ -219,24 +141,15 @@ program
       process.exit(1);
     }
 
-    const config = await loadConfig();
-    const clipEnabled = config.clip.enabled;
-
     const buf = await readFile(abs);
-    const { signature, buckets: rawBuckets } = await matchFile(
-      db,
-      source.id,
-      buf,
-      basename(abs),
-      clipEnabled,
-    );
+    const { signature, buckets: rawBuckets } = await matchFile(db, source.id, buf, basename(abs));
     const buckets = {
       ...rawBuckets,
       near: rawBuckets.near.filter((m) => m.hamming <= thresholdRaw),
     };
 
     if (opts.json) {
-      out(JSON.stringify({ signature, clipEnabled, threshold: thresholdRaw, buckets }, null, 2));
+      out(JSON.stringify({ signature, threshold: thresholdRaw, buckets }, null, 2));
       return;
     }
 
@@ -266,14 +179,6 @@ program
           `${Math.round(m.score * 100)}%  ${refs(m.usageCount)}  [${m.sharedTokens.join(" ")}]  ${m.relPath}`,
       ),
     );
-    if (clipEnabled) {
-      printBucket(
-        "Semantic matches",
-        buckets.semantic.map(
-          (m) => `${Math.round(m.score * 100)}%  ${refs(m.usageCount)}  ${m.relPath}`,
-        ),
-      );
-    }
   });
 
 program
@@ -281,44 +186,6 @@ program
   .description("Run the MCP stdio server (agent surface)")
   .action(async () => {
     await runMcpServer();
-  });
-
-program
-  .command("check [ref-range]")
-  .description("Advisory drift report (re-indexes, then lists drift; never gates)")
-  .option("--json", "machine-readable output", false)
-  .action(async (refRange: string | undefined, opts: { json: boolean }) => {
-    const { db, source, config } = await resolveRepoSource();
-    const report = await runCheck(db, source, config, { refRange });
-    if (opts.json) {
-      out(JSON.stringify(report, null, 2));
-      return;
-    }
-    if (!report.ok) {
-      err(`${report.code}: ${report.message} — ${report.remedy}`);
-      process.exit(1);
-    }
-    out(`${source.label}  indexed ${report.indexedAt ?? "never"}`);
-    if (report.staleStages.length > 0) out(`  stale stages: ${report.staleStages.join(", ")}`);
-    out(`  color drift: ${report.color.length}   type drift: ${report.type.length}`);
-    for (const d of report.color.slice(0, 10)) {
-      const v = d.variants[0];
-      const loc = v ? `${v.file}:${v.line}` : "";
-      out(`  color ${d.canonical} <- ${d.variants.length}  ${loc}  → ${d.suggestedToken}`);
-    }
-    for (const d of report.type.slice(0, 10)) {
-      const v = d.variants[0];
-      const loc = v ? `${v.file}:${v.line}` : "";
-      out(`  type [${d.axis}] ${d.canonical} <- ${d.variants.length}  ${loc}`);
-    }
-  });
-
-program
-  .command("context")
-  .description("Print a compact design digest for prompt injection")
-  .action(async () => {
-    const { db, source } = await resolveRepoSource();
-    out(buildContextDigest(db, source));
   });
 
 program
@@ -340,13 +207,6 @@ function printBucket(label: string, rows: string[]) {
   }
   out(`${label}: ${rows.length}`);
   for (const r of rows) out(`  ${r}`);
-}
-
-function printEvent(ev: DispatchEvent) {
-  if (ev.type === "stderr") err(ev.line);
-  else if (ev.type === "done") out(`• exit ${ev.exitCode}${ev.prUrl ? ` · ${ev.prUrl}` : ""}`);
-  else if (ev.type === "error") err(`✗ ${ev.message}`);
-  else if ("line" in ev) out(ev.line);
 }
 
 program.parseAsync(process.argv).catch((e) => {

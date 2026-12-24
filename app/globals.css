@@ -67,23 +67,6 @@
   --color-info-text: #1e40af;
   --color-on-info: #ffffff;
 
-  /* Semantic — cluster / group. CLUSTER tag chip, grouped-view cluster count,
-     cluster-membership indicator on tile hover. Only when the concept being
-     communicated is "these things are related". */
-  --color-cluster: #7c3aed;
-  --color-cluster-bg: #ede9fe;
-  --color-cluster-text: #5b21b6;
-
-  /* Semantic — citron / quantity. "×3 cluster" count chip, "312 dupes" status-
-     bar count, raw quantity-of-things-that-need-attention signal. Never means
-     "good" or "bad". Always pair fill with citron-ink (the only combination
-     that passes contrast). citron-muted is the inline text variant. Chip/badge
-     components only, never full-width backgrounds, never a primary button.
-     Carried over from the pre-R2 palette unchanged. */
-  --color-citron: #e8ec3a;
-  --color-citron-ink: #1a1c00;
-  --color-citron-muted: #b8bc00;
-
   /* Preview backdrop — the ground behind indexed SVG/PNG assets. Neutralized
      to zinc so the asset's own color reads true. checker-a/b build the default
      transparency checkerboard; preview-dark is the high-contrast solid for
@@ -104,7 +87,7 @@
   --color-pika-citron-ink: #1a1c00;
 
   /* Type — Hanken Grotesk (UI + display) and DM Mono (paths, hashes, counts,
-     coverage ramps, drift readouts — the signature texture). Loaded via
+     the signature texture). Loaded via
      next/font in app/layout.tsx, exposed as --font-hanken / --font-dm-mono. */
   --font-sans: var(--font-hanken), -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-mono: var(--font-dm-mono), "SF Mono", Menlo, Consolas, monospace;
@@ -157,7 +140,7 @@
   --text-3xl--font-weight: 600;
   --text-3xl--letter-spacing: -0.6px;
 
-  /* Hero — pushed-surface display number (overview count-up, poster). */
+  /* Hero — largest display size. */
   --text-hero: 60px;
   --text-hero--line-height: 58px;
   --text-hero--font-weight: 600;
@@ -181,15 +164,13 @@
 
   /* Functional shadows. DetailDrawer / PlanDrawer / ActionBar reference
      --shadow-drawer / --shadow-floating via inline style to force a compositing
-     layer (see DESIGN.md § 3, TODOS T10). Selection shadows are now ink. */
+     layer (see DESIGN.md § 3, TODOS T10). The selection shadow is ink. */
   --shadow-drawer: -12px 0 40px -16px rgba(24, 24, 27, 0.2);
   --shadow-floating: 0 1px 2px rgba(24, 24, 27, 0.08), 0 12px 32px -12px rgba(24, 24, 27, 0.3);
   --shadow-tile-selected: inset 0 0 0 2px var(--color-accent), 0 8px 20px -12px rgba(24, 24, 27, 0.25);
-  --shadow-variant-selected: inset 0 0 0 2px var(--color-accent), 0 6px 16px -10px rgba(24, 24, 27, 0.25);
 
   /* Motion — Crisp base. Hover/press 120-170ms, entrance 170-200ms, ease-out;
-     exits shorter than entrances. One hero-only signature beat (overview
-     count-up + stepwise ramp). Durations live on the components; these are the
+     exits shorter than entrances. Durations live on the components; these are the
      shared curves. */
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);

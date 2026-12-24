@@ -8,6 +8,15 @@ export function countAssets(db: Db, sourceId: number): number {
   return row?.c ?? 0;
 }
 
+export function listExts(db: Db, sourceId: number): string[] {
+  return db
+    .selectDistinct({ ext: assets.ext })
+    .from(assets)
+    .where(eq(assets.sourceId, sourceId))
+    .all()
+    .map((r) => r.ext);
+}
+
 export function getAssetRefs(db: Db, ids: number[]): AssetRef[] {
   if (ids.length === 0) return [];
   const rows = db

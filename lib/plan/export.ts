@@ -38,29 +38,6 @@ function serializeCsv(plan: Plan): string {
       }
       continue;
     }
-    if (a.kind === "rename-asset") {
-      rows.push(
-        [
-          a.id,
-          a.kind,
-          "from",
-          a.asset.assetId,
-          a.asset.relPath,
-          a.asset.name,
-          a.asset.size,
-          a.asset.usageCount,
-          "",
-        ]
-          .map(csvCell)
-          .join(","),
-      );
-      rows.push(
-        [a.id, a.kind, "to", a.asset.assetId, a.newRelPath, a.newName, a.asset.size, 0, ""]
-          .map(csvCell)
-          .join(","),
-      );
-      continue;
-    }
     rows.push(
       [
         a.id,
@@ -101,11 +78,6 @@ function serializeYaml(plan: Plan): string {
     lines.push(`  - id: ${yamlStr(a.id)}`);
     lines.push(`    kind: ${a.kind}`);
     if (a.kind === "merge-exact") lines.push(`    hashKey: ${yamlStr(a.hashKey)}`);
-    if (a.kind === "merge-cluster") {
-      lines.push(`    clusterId: ${a.clusterId}`);
-      lines.push(`    clusterKey: ${yamlStr(a.clusterKey)}`);
-      lines.push(`    clusterKind: ${a.clusterKind}`);
-    }
     if (a.kind === "review-group") {
       if (a.note) lines.push(`    note: ${yamlStr(a.note)}`);
       lines.push(`    assetRefs:`);
@@ -114,14 +86,7 @@ function serializeYaml(plan: Plan): string {
       }
       continue;
     }
-    if (a.kind === "rename-asset") {
-      lines.push(`    newName: ${yamlStr(a.newName)}`);
-      lines.push(`    newRelPath: ${yamlStr(a.newRelPath)}`);
-      lines.push(`    asset:`);
-      lines.push(yamlAsset(a.asset, 6));
-      continue;
-    }
-    if (a.kind === "merge-exact" || a.kind === "merge-cluster") {
+    if (a.kind === "merge-exact") {
       lines.push(`    keep:`);
       lines.push(yamlAsset(a.keep, 6));
     }
@@ -160,12 +125,10 @@ function csvCell(v: string | number): string {
 }
 
 function clusterKeyOf(a: PlanAction): string {
-  if (a.kind === "merge-exact") return a.hashKey;
-  if (a.kind === "merge-cluster") return a.clusterKey;
-  return "";
+  return a.kind === "merge-exact" ? a.hashKey : "";
 }
 function hasKeep(a: PlanAction): a is Extract<PlanAction, { keep: unknown }> {
-  return a.kind === "merge-exact" || a.kind === "merge-cluster";
+  return a.kind === "merge-exact";
 }
 function keepAssetId(a: PlanAction): number | "" {
   return hasKeep(a) ? a.keep.assetId : "";

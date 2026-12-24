@@ -1,11 +1,8 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { styleUsages } from "@/lib/db/schema";
-import { buildContextDigest } from "@/lib/mcp/context";
+import { describe, expect, it } from "vitest";
 import { renderBlock, runInit, upsertBlock } from "@/lib/mcp/init";
-import { createTestDb, seedAsset, seedSource, type TestDb } from "./helpers/test-db";
 
 describe("init — marker block", () => {
   it("upsertBlock is idempotent", () => {
@@ -20,6 +17,12 @@ describe("init — marker block", () => {
     expect(upsertBlock(edited)).toBe(first);
   });
 
+  it("upsertBlock replaces the block an older version wrote", () => {
+    const old =
+      "# Repo\n\n<!-- pigmento:start -->\n- list_drift\n- get_palette\n<!-- pigmento:end -->\n\nAfter.\n";
+    expect(upsertBlock(old)).toBe(`# Repo\n\n${renderBlock()}\n\nAfter.\n`);
+  });
+
   it("runInit creates AGENTS.md when neither exists, byte-identical on re-run", () => {
     const dir = mkdtempSync(join(tmpdir(), "pika-init-"));
     try {
@@ -32,46 +35,5 @@ describe("init — marker block", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
-});
-
-describe("context — digest", () => {
-  let t: TestDb;
-  beforeEach(() => {
-    t = createTestDb();
-  });
-  afterEach(() => t.cleanup());
-
-  it("is byte-stable across runs on an unchanged index", () => {
-    const s = seedSource(t.db);
-    t.db
-      .insert(styleUsages)
-      .values([
-        {
-          sourceId: s.id,
-          kind: "color",
-          normalizedValue: "#1c7a74",
-          rawToken: "#1c7a74",
-          relPath: "a.css",
-          contextKind: "css-decl",
-          contextDetail: "color",
-        },
-        {
-          sourceId: s.id,
-          kind: "color",
-          normalizedValue: "#1c7a74",
-          rawToken: "#1c7a74",
-          relPath: "b.css",
-          contextKind: "css-decl",
-          contextDetail: "background",
-        },
-      ])
-      .run();
-    seedAsset(t.db, s.id, { name: "cart.svg", dir: "icons" });
-
-    const a = buildContextDigest(t.db, s);
-    expect(buildContextDigest(t.db, s)).toBe(a);
-    expect(a).toContain("# pigmento");
-    expect(a).toContain("#1c7a74");
   });
 });

@@ -88,13 +88,8 @@ export function MatchView({ sourceId, sourceLabel, lastIndexedAt }: Props) {
   };
 
   const reindex = useReindex(sourceId);
-  const clipEnabled = match.data?.clipEnabled ?? false;
   const buckets = useBuckets(match.data?.buckets, threshold);
-  const total =
-    buckets.exact.length +
-    buckets.near.length +
-    buckets.name.length +
-    (clipEnabled ? buckets.semantic.length : 0);
+  const total = buckets.exact.length + buckets.near.length + buckets.name.length;
 
   if (!lastIndexedAt) {
     return <FirstVisitHint onReindex={() => reindex.mutate({})} pending={reindex.isPending} />;
@@ -107,8 +102,8 @@ export function MatchView({ sourceId, sourceLabel, lastIndexedAt }: Props) {
         <div className="shrink-0 border-b border-border px-4 py-3">
           <div className="font-sans text-sm font-semibold text-text">Find a match</div>
           <div className="mt-0.5 font-sans text-xs leading-relaxed text-text-3">
-            Drop any SVG, PNG, JPG, or WebP. We'll find exact duplicates, near matches, and name
-            clusters{clipEnabled ? ", plus anything that shares the same visual concept" : ""}.
+            Drop any SVG, PNG, JPG, WebP or GIF. We'll find exact copies, look-alikes, and files
+            with a similar name.
           </div>
         </div>
         <DropCard
@@ -152,8 +147,6 @@ export function MatchView({ sourceId, sourceLabel, lastIndexedAt }: Props) {
           ) : match.data ? (
             <BucketList
               buckets={buckets}
-              clipEnabled={clipEnabled}
-              clipDegraded={match.data?.clipHealth.degraded ?? false}
               threshold={threshold}
               droppedName={file.name}
               droppedPreview={preview}
@@ -170,26 +163,18 @@ type MappedBuckets = ReturnType<typeof useBuckets>;
 
 function BucketList({
   buckets,
-  clipEnabled,
-  clipDegraded,
   threshold,
   droppedName,
   droppedPreview,
   onView,
 }: {
   buckets: MappedBuckets;
-  clipEnabled: boolean;
-  clipDegraded: boolean;
   threshold: number;
   droppedName: string;
   droppedPreview: string | null;
   onView: (assetId: number) => void;
 }) {
-  const hasAny =
-    buckets.exact.length > 0 ||
-    buckets.near.length > 0 ||
-    buckets.name.length > 0 ||
-    (clipEnabled && buckets.semantic.length > 0);
+  const hasAny = buckets.exact.length > 0 || buckets.near.length > 0 || buckets.name.length > 0;
   return (
     <div className="flex flex-col gap-3 pb-6">
       <Bucket
@@ -231,7 +216,7 @@ function BucketList({
       </Bucket>
 
       <Bucket
-        label="Same-named clusters"
+        label="Similar names"
         badge={countBadge(buckets.name.length, "related", "related")}
         tone="accent"
         note={
@@ -251,34 +236,11 @@ function BucketList({
         ))}
       </Bucket>
 
-      {clipEnabled ? (
-        <Bucket
-          label="Semantic matches"
-          badge={countBadge(buckets.semantic.length, "match", "matches")}
-          tone="ok"
-          note={semanticNote(buckets, clipDegraded)}
-        >
-          {buckets.semantic.map((r) => (
-            <ResultRow
-              key={r.assetId}
-              data={r}
-              droppedName={droppedName}
-              droppedPreview={droppedPreview}
-              onView={() => onView(r.assetId)}
-            />
-          ))}
-        </Bucket>
-      ) : null}
-
       {!hasAny ? (
         <Bucket
           label="Nothing matches"
           tone="muted"
-          note={
-            clipEnabled
-              ? "No hash, phash, name, or semantic overlap with any indexed asset. Looks like a genuine new addition."
-              : "No hash, phash, or name overlap with any indexed asset. Looks like a genuine new addition."
-          }
+          note="No hash, phash, or name overlap with any indexed asset. Looks like a genuine new addition."
         />
       ) : null}
     </div>
@@ -314,16 +276,6 @@ type RawBuckets = {
     score: number;
     sharedTokens: string[];
   }[];
-  semantic: {
-    assetId: number;
-    name: string;
-    relPath: string;
-    ext: string;
-    size: number;
-    usageCount: number;
-    score: number;
-    percentile: number;
-  }[];
   nearDegenerateQuery: boolean;
 };
 
@@ -334,12 +286,11 @@ function useBuckets(
   exact: ResultRowData[];
   near: ResultRowData[];
   name: ResultRowData[];
-  semantic: ResultRowData[];
   nearDegenerateQuery: boolean;
 } {
   return useMemo(() => {
     if (!raw) {
-      return { exact: [], near: [], name: [], semantic: [], nearDegenerateQuery: false };
+      return { exact: [], near: [], name: [], nearDegenerateQuery: false };
     }
     return {
       exact: raw.exact.map<ResultRowData>((r) => ({
@@ -387,40 +338,16 @@ function useBuckets(
         pct: Math.round(r.score * 100),
         diff: `Shares: ${r.sharedTokens.join(", ")}`,
         tone: "accent",
-        roleLabel: "CLUSTER",
-      })),
-      semantic: raw.semantic.map<ResultRowData>((r) => ({
-        assetId: r.assetId,
-        name: r.name,
-        relPath: r.relPath,
-        ext: r.ext,
-        size: r.size,
-        usageCount: r.usageCount,
-        metric: "SEMANTIC",
-        metricValue: `p${r.percentile}`,
-        metricUnit: "corpus percentile",
-        pct: r.percentile,
-        diff: `Closer than ${r.percentile}% of indexed assets to this file.`,
-        tone: "ok",
-        roleLabel: "SEMANTIC",
+        roleLabel: "NAME",
       })),
       nearDegenerateQuery: raw.nearDegenerateQuery,
     };
   }, [raw, threshold]);
 }
 
-function semanticNote(buckets: MappedBuckets, clipDegraded: boolean): string {
-  const base =
-    buckets.semantic.length > 0
-      ? "Shares visual concept even if the geometry differs. Likely the same icon, redrawn."
-      : "No asset clears this query's similarity bar. The bar adapts to your corpus, so an empty list means a genuinely new concept.";
-  if (!clipDegraded) return base;
-  return `Embeddings are failing for over 20% of this source's assets, so semantic results are incomplete. Check the indexer log, then re-index. ${base}`;
-}
-
 function nearNote(buckets: MappedBuckets): string | undefined {
   if (buckets.nearDegenerateQuery) {
-    return "This file rasterizes to mostly empty space, so perceptual hashing has no signal for it. Lean on the name and semantic buckets instead.";
+    return "This file rasterizes to mostly empty space, so perceptual hashing has no signal for it. Lean on the similar names instead.";
   }
   if (buckets.near.length > 0) {
     return "Visually similar. Consider merging instead of adding another variant.";
@@ -461,8 +388,8 @@ function FirstVisitHint({ onReindex, pending }: { onReindex: () => void; pending
       <div className="max-w-110">
         <div className="mb-1 font-sans text-md font-medium text-text">Nothing to match against</div>
         <div className="font-sans text-sm leading-relaxed text-text-2">
-          Match looks for exact, near, and name-cluster matches in your indexed assets. Run an index
-          first, then drop any image here to find matches.
+          Match looks for exact copies, look-alikes, and similar names in your indexed assets. Run
+          an index first, then drop any image here to find matches.
         </div>
       </div>
       <Button variant="primary" className="h-8 px-3.5" disabled={pending} onClick={onReindex}>

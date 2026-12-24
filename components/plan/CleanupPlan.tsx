@@ -6,17 +6,15 @@ import { computeStats } from "@/lib/plan/schema";
 import { useExplorerStore } from "@/lib/store";
 import { ChevronRight, Trash2 } from "../icons";
 import { ScrollArea } from "../primitives/ScrollArea";
-import { DispatchTab } from "./DispatchTab";
 import { ExportTab } from "./ExportTab";
 import { PlanItemCard } from "./PlanItemCard";
 import { PlanSummary } from "./PlanSummary";
 
-type Tab = "plan" | "export" | "dispatch";
+type Tab = "plan" | "export";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "plan", label: "Plan" },
   { value: "export", label: "Export" },
-  { value: "dispatch", label: "Dispatch" },
 ];
 
 type Props = { sourceLabel: string };
@@ -92,11 +90,9 @@ export function CleanupPlan({ sourceLabel }: Props) {
           ) : null}
 
           {tab === "export" && plan ? <ExportTab plan={plan} /> : null}
-          {tab === "dispatch" && plan ? <DispatchTab plan={plan} /> : null}
-          {tab !== "plan" && !plan ? (
+          {tab === "export" && !plan ? (
             <div className="rounded-sm border border-border bg-surface px-4 py-8 text-center font-sans text-sm text-text-3">
-              Queue at least one action in the Plan tab to generate{" "}
-              {tab === "export" ? "a handoff" : "a dispatch"}.
+              Queue at least one action in the Plan tab to generate a handoff.
             </div>
           ) : null}
         </div>
@@ -112,8 +108,9 @@ function DropPrompt({ empty, sourceLabel }: { empty: boolean; sourceLabel: strin
         {empty ? `Add actions for ${sourceLabel}` : "Add another action"}
       </div>
       <div className="mt-1 font-mono text-xs text-text-3 [text-wrap:pretty]">
-        Open Clusters and click <span className="rounded-xs bg-sunken px-1 py-px">Add to plan</span>{" "}
-        on any group, or build a selection from any view and use the floating action bar.
+        Open an image that has exact duplicates and click{" "}
+        <span className="rounded-xs bg-sunken px-1 py-px">Add to plan</span>, or select images in
+        the grid and use the floating action bar.
       </div>
     </div>
   );

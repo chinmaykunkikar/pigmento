@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
 import { parsePixelSuffix, pixelSizeFromPath } from "@/lib/indexer/variants";
 import { useAsset } from "@/lib/queries/asset";
 import { useExplorerStore } from "@/lib/store";
-import { ArrowLeft, Pencil, X } from "../icons";
+import { ArrowLeft, X } from "../icons";
 import { IconBtn } from "../primitives/IconBtn";
 import { ScrollArea } from "../primitives/ScrollArea";
 import { ActionsGrid } from "./ActionsGrid";
@@ -13,7 +13,6 @@ import { AssetPreview } from "./AssetPreview";
 import { DuplicateGroupSection } from "./DuplicateGroupSection";
 import { MetadataSection } from "./MetadataSection";
 import { ReferencesList } from "./ReferencesList";
-import { RenameDialog } from "./RenameDialog";
 import { SizePips } from "./SizePips";
 
 export function DetailDrawer() {
@@ -25,7 +24,6 @@ export function DetailDrawer() {
   const q = useAsset(drawerOpen ? selectedAssetId : null);
   const asideRef = useRef<HTMLElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [renameOpen, setRenameOpen] = useState(false);
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -87,11 +85,6 @@ export function DetailDrawer() {
           <span className="min-w-0 truncate font-mono text-xs font-medium text-text">
             {q.data?.asset.name ?? "-"}
           </span>
-          {q.data ? (
-            <IconBtn label="Rename" onClick={() => setRenameOpen(true)}>
-              <Pencil size={12} strokeWidth={1.5} />
-            </IconBtn>
-          ) : null}
         </div>
         <IconBtn label="Close" onClick={closeDrawer}>
           <X size={14} strokeWidth={1.5} />
@@ -114,19 +107,15 @@ export function DetailDrawer() {
             <SizePips currentSize={currentSize} variants={q.data.sizeVariants} />
           </div>
           <MetadataSection asset={q.data.asset} />
-          <ActionsGrid asset={q.data.asset} onRename={() => setRenameOpen(true)} />
+          <ActionsGrid asset={q.data.asset} />
           <DuplicateGroupSection
-            clusters={q.data.clusters}
+            exactCopies={q.data.exactCopies}
             nearDuplicates={q.data.nearDuplicates}
             nameSiblings={q.data.nameSiblings}
-            currentAssetId={q.data.asset.id}
-            currentAssetName={q.data.asset.name}
+            currentAsset={q.data.asset}
           />
           <ReferencesList assetId={q.data.asset.id} totalCount={q.data.usageCount} />
         </ScrollArea>
-      ) : null}
-      {q.data ? (
-        <RenameDialog asset={q.data.asset} open={renameOpen} onOpenChange={setRenameOpen} />
       ) : null}
     </aside>
   );
