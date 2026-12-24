@@ -1,9 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect } from "react";
 import { useSelectedSource } from "@/lib/hooks/useSelectedSource";
-import { type IndexerRun, useIndexerStatus } from "@/lib/queries/indexer-status";
+import { useIndexerStatus } from "@/lib/queries/indexer-status";
 import { useSources } from "@/lib/queries/sources";
 import { useExplorerStore } from "@/lib/store";
 import { ActionBar } from "./actions/ActionBar";
@@ -26,7 +25,6 @@ export function Shell({ children }: { children: ReactNode }) {
   const setSelectedSource = useExplorerStore((s) => s.setSelectedSource);
   const setSelectedFolder = useExplorerStore((s) => s.setSelectedFolder);
   const indexerRun = useIndexerStatus();
-  usePostIndexRouting(indexerRun);
 
   const list = sources.data ?? [];
   const selectedSource = useSelectedSource();
@@ -118,24 +116,4 @@ export function Shell({ children }: { children: ReactNode }) {
       <ShortcutLayer source={selectedSource} />
     </div>
   );
-}
-
-function usePostIndexRouting(run: IndexerRun | null) {
-  const router = useRouter();
-  const prevRef = useRef<IndexerRun | null>(null);
-  useEffect(() => {
-    const prev = prevRef.current;
-    prevRef.current = run;
-
-    const justStarted = run && !run.endedAt && (!prev || prev.endedAt);
-    if (justStarted) {
-      useExplorerStore.setState({ navManuallySet: false });
-      return;
-    }
-
-    const justEnded = run?.endedAt && prev && !prev.endedAt;
-    if (justEnded && !useExplorerStore.getState().navManuallySet) {
-      router.push("/");
-    }
-  }, [run, router]);
 }

@@ -1,10 +1,7 @@
 import { and, count, eq, inArray, ne } from "drizzle-orm";
 import { jaccard, sharedTokens, tokenize } from "@/lib/indexer/name-tokens";
 import { hamming, isDegeneratePhash, SVG_NEAR_THRESHOLD } from "@/lib/indexer/phash";
-import { cosine } from "@/lib/match/clip";
-import { getEmbeddingCandidates } from "@/lib/match/embedding-cache";
 import type { QuerySignature } from "@/lib/match/ext";
-import { percentileOf, semanticGate } from "@/lib/match/semantic";
 import type { Db } from "../client";
 import { assets, usages } from "../schema";
 
@@ -14,7 +11,6 @@ const NAME_JACCARD_MIN = 0.33;
 const LIMIT_EXACT = 10;
 const LIMIT_NEAR = 30;
 const LIMIT_NAME = 10;
-const LIMIT_SEMANTIC = 10;
 
 export type MatchRow = {
   assetId: number;
@@ -41,25 +37,14 @@ export type NameMatch = MatchRow & {
   sharedTokens: string[];
 };
 
-export type SemanticMatch = MatchRow & {
-  score: number;
-  percentile: number;
-};
-
 export type MatchBuckets = {
   exact: ExactMatch[];
   near: NearMatch[];
   nearDegenerateQuery: boolean;
   name: NameMatch[];
-  semantic: SemanticMatch[];
 };
 
-export function findMatches(
-  db: Db,
-  sourceId: number,
-  signature: QuerySignature,
-  queryEmbedding: Float32Array | null,
-): MatchBuckets {
+export function findMatches(db: Db, sourceId: number, signature: QuerySignature): MatchBuckets {
   const exact = findExact(db, sourceId, signature.contentHash);
   const exactIds = new Set(exact.map((m) => m.assetId));
   const nearDegenerateQuery = signature.phash !== null && isDegeneratePhash(signature.phash);
@@ -69,23 +54,18 @@ export function findMatches(
   const nearIds = new Set(near.map((m) => m.assetId));
   const nameExclude = new Set([...exactIds, ...nearIds]);
   const name = findNameCluster(db, sourceId, signature.stem, nameExclude);
-  const nameIds = new Set(name.map((m) => m.assetId));
-  const semanticExclude = new Set([...exactIds, ...nearIds, ...nameIds]);
-  const semantic = findSemantic(db, sourceId, queryEmbedding, semanticExclude);
 
   const allIds = [
     ...exact.map((m) => m.assetId),
     ...near.map((m) => m.assetId),
     ...name.map((m) => m.assetId),
-    ...semantic.map((m) => m.assetId),
   ];
   const usageBy = countUsages(db, allIds);
   applyUsage(exact, usageBy);
   applyUsage(near, usageBy);
   applyUsage(name, usageBy);
-  applyUsage(semantic, usageBy);
 
-  return { exact, near, nearDegenerateQuery, name, semantic };
+  return { exact, near, nearDegenerateQuery, name };
 }
 
 function countUsages(db: Db, assetIds: number[]): Map<number, number> {
@@ -227,45 +207,4 @@ function findNameCluster(
   }
   hits.sort((a, b) => b.score - a.score);
   return hits.slice(0, LIMIT_NAME);
-}
-
-function findSemantic(
-  db: Db,
-  sourceId: number,
-  queryEmbedding: Float32Array | null,
-  exclude: Set<number>,
-): SemanticMatch[] {
-  if (!queryEmbedding) return [];
-  const candidates = getEmbeddingCandidates(db, sourceId);
-
-  const scored: { row: (typeof candidates)[number]; score: number }[] = [];
-  for (const c of candidates) {
-    if (exclude.has(c.assetId)) continue;
-    scored.push({ row: c, score: cosine(queryEmbedding, c.embedding) });
-  }
-
-  const allScores = scored.map((s) => s.score);
-  const gate = semanticGate(allScores);
-  const sortedScores = [...allScores].sort((a, b) => a - b);
-
-  const hits: SemanticMatch[] = [];
-  for (const { row, score } of scored) {
-    if (score < gate) continue;
-    hits.push({
-      assetId: row.assetId,
-      name: row.name,
-      relPath: row.relPath,
-      ext: row.ext,
-      size: row.size,
-      width: row.width,
-      height: row.height,
-      dominantColor: row.dominantColor,
-      strokeWidths: row.strokeWidths,
-      usageCount: 0,
-      score,
-      percentile: percentileOf(sortedScores, score),
-    });
-  }
-  hits.sort((a, b) => b.score - a.score);
-  return hits.slice(0, LIMIT_SEMANTIC);
 }

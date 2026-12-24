@@ -8,12 +8,9 @@ const pkg = createRequire(import.meta.url)("../package.json");
 
 // Externalize every runtime dependency by name (NOT esbuild's packages:'external',
 // which also externalizes the @/ alias and leaves it unresolved). Native deps
-// (better-sqlite3, sharp) and the optional CLIP stack must stay external; only our
-// own first-party @/… code gets bundled.
-const external = [
-  ...Object.keys(pkg.dependencies ?? {}),
-  ...Object.keys(pkg.optionalDependencies ?? {}),
-];
+// (better-sqlite3, sharp) must stay external; only our own first-party @/… code
+// gets bundled.
+const external = Object.keys(pkg.dependencies ?? {});
 
 const dist = resolve(root, "dist");
 const outfile = resolve(dist, "cli.js");

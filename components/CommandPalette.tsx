@@ -4,7 +4,6 @@ import { Command } from "cmdk";
 import { type ReactNode, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import type { SourceWithMeta } from "@/lib/db/queries/sources";
-import { useKindNav } from "@/lib/hooks/useKindNav";
 import { useReindex } from "@/lib/queries/reindex";
 import { PREVIEW_BACKDROP_LABELS, useExplorerStore } from "@/lib/store";
 import {
@@ -14,16 +13,11 @@ import {
   Contrast,
   Eye,
   EyeOff,
-  Home,
-  Image,
-  Layers,
   LayoutGrid,
-  Palette,
   RefreshCw,
   ScanSearch,
   Search,
   Trash2,
-  Type,
 } from "./icons";
 import { formatCombo, KbdHint } from "./primitives/KbdHint";
 
@@ -35,7 +29,7 @@ type Action = {
   hint?: string;
   combo?: string;
   icon: ReactNode;
-  group: "Navigate" | "Images" | "Source" | "Display" | "Plan";
+  group: "Navigate" | "Source" | "Display" | "Plan";
   onRun: () => void;
   enabled: boolean;
 };
@@ -43,7 +37,7 @@ type Action = {
 export function CommandPalette({ source }: Props) {
   const open = useExplorerStore((s) => s.paletteOpen);
   const setOpen = useExplorerStore((s) => s.setPaletteOpen);
-  const { goToKind, goToImagesView } = useKindNav();
+  const setImagesView = useExplorerStore((s) => s.setImagesView);
   const boundingBoxes = useExplorerStore((s) => s.boundingBoxes);
   const setBoundingBoxes = useExplorerStore((s) => s.setBoundingBoxes);
   const previewBackdrop = useExplorerStore((s) => s.previewBackdrop);
@@ -79,72 +73,30 @@ export function CommandPalette({ source }: Props) {
 
   const actions: Action[] = [
     {
-      id: "nav:overview",
-      label: "Go to Overview",
-      combo: "`",
-      icon: <Home size={12} strokeWidth={1.5} />,
-      group: "Navigate",
-      onRun: run(() => goToKind("overview")),
-      enabled: !!source,
-    },
-    {
-      id: "nav:images",
-      label: "Go to Images",
+      id: "nav:grid",
+      label: "Go to Grid",
       combo: "1",
-      icon: <Image size={12} strokeWidth={1.5} />,
+      icon: <LayoutGrid size={12} strokeWidth={1.5} />,
       group: "Navigate",
-      onRun: run(() => goToKind("images")),
+      onRun: run(() => setImagesView("grid")),
       enabled: !!source,
     },
     {
-      id: "nav:colors",
-      label: "Go to Colors",
+      id: "nav:match",
+      label: "Match a file",
       combo: "2",
-      icon: <Palette size={12} strokeWidth={1.5} />,
+      icon: <ScanSearch size={12} strokeWidth={1.5} />,
       group: "Navigate",
-      onRun: run(() => goToKind("colors")),
-      enabled: !!source,
-    },
-    {
-      id: "nav:typography",
-      label: "Go to Typography",
-      combo: "3",
-      icon: <Type size={12} strokeWidth={1.5} />,
-      group: "Navigate",
-      onRun: run(() => goToKind("typography")),
+      onRun: run(() => setImagesView("match")),
       enabled: !!source,
     },
     {
       id: "nav:plan",
       label: planCount > 0 ? `Toggle cleanup plan · ${planCount}` : "Open cleanup plan",
-      combo: "4",
+      combo: "3",
       icon: <ClipboardList size={12} strokeWidth={1.5} />,
       group: "Navigate",
       onRun: run(togglePlanDrawer),
-      enabled: !!source,
-    },
-    {
-      id: "images:grid",
-      label: "Images · Grid",
-      icon: <LayoutGrid size={12} strokeWidth={1.5} />,
-      group: "Images",
-      onRun: run(() => goToImagesView("grid")),
-      enabled: !!source,
-    },
-    {
-      id: "images:clusters",
-      label: "Images · Clusters",
-      icon: <Layers size={12} strokeWidth={1.5} />,
-      group: "Images",
-      onRun: run(() => goToImagesView("clusters")),
-      enabled: !!source,
-    },
-    {
-      id: "images:match",
-      label: "Images · Match a file",
-      icon: <ScanSearch size={12} strokeWidth={1.5} />,
-      group: "Images",
-      onRun: run(() => goToImagesView("match")),
       enabled: !!source,
     },
     {

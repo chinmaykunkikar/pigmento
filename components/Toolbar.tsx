@@ -1,18 +1,15 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
 import type { SourceWithMeta } from "@/lib/db/queries/sources";
-import { type Kind, kindFromPath, useKindNav } from "@/lib/hooks/useKindNav";
-import { useOverviewCounts } from "@/lib/queries/overview";
+import { useIndexedExts } from "@/lib/queries/assets";
 import { useReindex } from "@/lib/queries/reindex";
 import { EXT_FILTERS, type ExtFilter, useExplorerStore } from "@/lib/store";
 import { relativeTime } from "@/lib/time";
-import { ClipboardList, Home, Image, Palette, RefreshCw, Search, Type, X } from "./icons";
+import { ClipboardList, RefreshCw, Search, X } from "./icons";
 import { formatCombo, KbdHint } from "./primitives/KbdHint";
 import { TypePill } from "./primitives/Pill";
-import { Segmented } from "./primitives/Segmented";
 import { Toggle } from "./primitives/Toggle";
 
 type Props = {
@@ -29,10 +26,7 @@ const EXT_LABELS: Record<ExtFilter, string> = {
 };
 
 export function Toolbar({ source, indexerProgress }: Props) {
-  const pathname = usePathname();
-  const activeKind = kindFromPath(pathname);
   const imagesView = useExplorerStore((s) => s.imagesView);
-  const { goToKind } = useKindNav();
   const unusedOnly = useExplorerStore((s) => s.unusedOnly);
   const setUnusedOnly = useExplorerStore((s) => s.setUnusedOnly);
   const search = useExplorerStore((s) => s.search);
@@ -40,13 +34,8 @@ export function Toolbar({ source, indexerProgress }: Props) {
   const extFilter = useExplorerStore((s) => s.extFilter);
   const toggleExtFilter = useExplorerStore((s) => s.toggleExtFilter);
   const reindex = useReindex(source?.id ?? null);
-  const overview = useOverviewCounts(source?.id ?? null);
-  const visibleExtFilters = useMemo<ExtFilter[]>(() => {
-    const available = overview.data?.availableExts;
-    if (!available) return [];
-    const set = new Set(available);
-    return EXT_FILTERS.filter((ext) => set.has(ext));
-  }, [overview.data]);
+  const indexedExts = useIndexedExts(source?.id ?? null);
+  const visibleExtFilters = EXT_FILTERS.filter((ext) => indexedExts.data?.includes(ext));
   const planCount = useExplorerStore((s) =>
     s.draftPlan && s.draftPlan.sourceId === (source?.id ?? -1) ? s.draftPlan.actions.length : 0,
   );
@@ -62,8 +51,8 @@ export function Toolbar({ source, indexerProgress }: Props) {
   const planBadge = () => (planCount > 0 ? `Plan · ${planCount}` : "Plan");
 
   const filterActive = search.length > 0 || extFilter.length > 0 || unusedOnly;
-  const filtersApply = activeKind === "images" && imagesView === "grid";
-  const inactiveTip = "Type / size / unused / search apply to the Images grid only";
+  const filtersApply = imagesView === "grid";
+  const inactiveTip = "Type / unused / search apply to the grid only";
 
   return (
     <div className="relative flex h-11 flex-shrink-0 items-center gap-3 border-b border-border bg-surface px-4">
@@ -144,17 +133,6 @@ export function Toolbar({ source, indexerProgress }: Props) {
       </div>
 
       <div className="flex-1" />
-
-      <Segmented<Kind>
-        value={activeKind}
-        onChange={goToKind}
-        items={[
-          { value: "overview", icon: <Home size={12} strokeWidth={1.5} />, label: "Overview" },
-          { value: "images", icon: <Image size={12} strokeWidth={1.5} />, label: "Images" },
-          { value: "colors", icon: <Palette size={12} strokeWidth={1.5} />, label: "Colors" },
-          { value: "typography", icon: <Type size={12} strokeWidth={1.5} />, label: "Type" },
-        ]}
-      />
 
       <PlanTrigger label={planBadge()} active={planCount > 0} />
 

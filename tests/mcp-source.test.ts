@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ConfigSchema } from "@/lib/config/schema";
-import { getColorStats } from "@/lib/db/queries/colors";
+import { countAssets } from "@/lib/db/queries/assets";
 import { listSources } from "@/lib/db/queries/sources";
 import { doIndex } from "@/lib/mcp/source";
 import { createTestDb, type TestDb } from "./helpers/test-db";
@@ -20,8 +20,11 @@ describe("mcp cold start — doIndex", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("seeds a source and indexes a fresh repo's colors", async () => {
-    writeFileSync(join(dir, "styles.css"), ":root { --brand: #1c7a74; }\na { color: #1c7a74; }\n");
+  it("seeds a source and indexes a fresh repo's images", async () => {
+    writeFileSync(
+      join(dir, "dot.svg"),
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>',
+    );
     await doIndex(t.db, dir, null, ConfigSchema.parse({ codeRoots: [] }));
 
     const srcs = listSources(t.db);
@@ -30,6 +33,6 @@ describe("mcp cold start — doIndex", () => {
     expect(src).toBeDefined();
     if (!src) return;
     expect(src.lastIndexedAt).not.toBeNull();
-    expect(getColorStats(t.db, src.id).perColor.some((c) => c.color === "#1c7a74")).toBe(true);
+    expect(countAssets(t.db, src.id)).toBe(1);
   });
 });

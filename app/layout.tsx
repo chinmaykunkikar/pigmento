@@ -20,18 +20,18 @@ const dmMono = DM_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "pigmento · the asset manager for your codebase",
+    default: "pigmento · do we already have this icon?",
     template: "%s · pigmento",
   },
   description:
-    "Map every image, color, and font in your repo. Spot the drift. Hand the cleanup to a coding agent.",
+    "See every image in your repo, and find out whether you already have an icon before you add another.",
   applicationName: "pigmento",
   authors: [{ name: "Pigmento" }],
-  keywords: ["assets", "icons", "duplicates", "cleanup", "codebase", "design system"],
+  keywords: ["icons", "images", "duplicates", "codebase"],
   openGraph: {
     title: "pigmento",
     description:
-      "Every image, color, and font in your repo, in one place. Spot the drift. Hand cleanup to an agent.",
+      "See every image in your repo, and find out whether you already have an icon before you add another.",
     siteName: "pigmento",
     type: "website",
   },
@@ -39,7 +39,7 @@ export const metadata: Metadata = {
     card: "summary",
     title: "pigmento",
     description:
-      "Every image, color, and font in your repo, in one place. Spot the drift. Hand cleanup to an agent.",
+      "See every image in your repo, and find out whether you already have an icon before you add another.",
   },
 };
 

@@ -1,72 +1,17 @@
 import { readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, resolve, sep } from "node:path";
-import type { Config } from "@/lib/config/schema";
 import type { Db } from "@/lib/db/client";
-import {
-  derivePalette,
-  getColorStats,
-  getResolveCandidates,
-  listColorDrift,
-  resolveColorToken,
-} from "@/lib/db/queries/colors";
 import type { MatchBuckets } from "@/lib/db/queries/matches";
-import { getTypographyScale, listTypeDrift } from "@/lib/db/queries/typography";
 import type { Source } from "@/lib/db/schema";
-import { normalizeColor } from "@/lib/indexer/color-normalize";
 import { isAllowedExt } from "@/lib/match/ext";
 import { MAX_MATCH_BYTES, matchFile } from "@/lib/match/find";
 import { err, ok } from "./envelope";
 import { realpathOrSelf } from "./repo";
 
-export function getPalette(db: Db, sourceId: number) {
-  const stats = getColorStats(db, sourceId);
-  return ok({ palette: derivePalette(stats), coverage: stats.coverage });
-}
-
-export function resolveTokenForValue(db: Db, sourceId: number, input: { value: string }) {
-  const parsed = normalizeColor(input.value);
-  if (!parsed) {
-    return err(
-      "invalid_input",
-      `could not parse "${input.value}" as a CSS color`,
-      "pass a resolvable color like #1c7a74 or rgb(28,122,116); var()/color-mix() cannot be resolved",
-    );
-  }
-  const candidates = getResolveCandidates(db, sourceId);
-  if (candidates.length === 0) {
-    return ok({
-      within: false,
-      nearest: null,
-      deltaE: null,
-      note: "no colors indexed in this repo",
-    });
-  }
-  return ok(resolveColorToken(parsed.color, candidates));
-}
-
-export function getTypographyScaleTool(db: Db, sourceId: number) {
-  return ok({ scale: getTypographyScale(db, sourceId) });
-}
-
-// Kind-split schema by construction: color drift carries suggestedToken; type
-// drift does not (type var-defs are not extracted in v1).
-export function listDriftTool(
-  db: Db,
-  sourceId: number,
-  input: { kind?: "color" | "type"; topN?: number },
-) {
-  const topN = clamp(input.topN ?? 10, 1, 100);
-  const out: { color?: unknown[]; type?: unknown[] } = {};
-  if (input.kind !== "type") out.color = listColorDrift(db, sourceId).slice(0, topN);
-  if (input.kind !== "color") out.type = listTypeDrift(db, sourceId).slice(0, topN);
-  return ok({ ...out });
-}
-
 export async function findSimilarAsset(
   db: Db,
   source: Source,
-  config: Config,
   input: { path: string; topN?: number },
 ) {
   const topN = clamp(input.topN ?? 10, 1, 50);
@@ -93,8 +38,8 @@ export async function findSimilarAsset(
     );
   }
   const buf = await readFile(abs);
-  const { buckets } = await matchFile(db, source.id, buf, basename(abs), config.clip.enabled);
-  return ok({ clipEnabled: config.clip.enabled, matches: mergeTopN(buckets, topN) });
+  const { buckets } = await matchFile(db, source.id, buf, basename(abs));
+  return ok({ matches: mergeTopN(buckets, topN) });
 }
 
 // realpath the input and the roots so a symlink under the repo pointing outside is
@@ -139,7 +84,6 @@ function mergeTopN(b: MatchBuckets, topN: number): Similar[] {
   for (const m of b.exact) add(m, 1, "exact");
   for (const m of b.near) add(m, m.pct / 100, "phash");
   for (const m of b.name) add(m, m.score, "name");
-  for (const m of b.semantic) add(m, m.score, "semantic");
   return [...byId.values()]
     .sort((a, z) => z.score - a.score || (a.relPath < z.relPath ? -1 : 1))
     .slice(0, topN);

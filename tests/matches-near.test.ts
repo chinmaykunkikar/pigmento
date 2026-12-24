@@ -73,21 +73,21 @@ afterAll(() => {
 
 describe("findNear entropy guards", () => {
   it("regression: healthy near-duplicates still match after the guards", () => {
-    const buckets = findMatches(t.db, sourceId, sig({ phash: housePhash }), null);
+    const buckets = findMatches(t.db, sourceId, sig({ phash: housePhash }));
     const names = buckets.near.map((m) => m.name);
     expect(names).toContain("house-variant.svg");
     expect(buckets.nearDegenerateQuery).toBe(false);
   });
 
   it("excludes degenerate candidates from the near bucket", () => {
-    const buckets = findMatches(t.db, sourceId, sig({ phash: housePhash }), null);
+    const buckets = findMatches(t.db, sourceId, sig({ phash: housePhash }));
     const names = buckets.near.map((m) => m.name);
     expect(names).not.toContain("dot-wave.svg");
     expect(names).not.toContain("confetti.svg");
   });
 
   it("returns an empty, flagged near bucket for a degenerate query", () => {
-    const buckets = findMatches(t.db, sourceId, sig({ phash: dotWavePhash }), null);
+    const buckets = findMatches(t.db, sourceId, sig({ phash: dotWavePhash }));
     expect(buckets.near).toEqual([]);
     expect(buckets.nearDegenerateQuery).toBe(true);
   });
@@ -97,7 +97,6 @@ describe("findNear entropy guards", () => {
       t.db,
       sourceId,
       sig({ phash: BASE_PHASH, name: "base-query.svg", stem: "base-query" }),
-      null,
     );
     const names = buckets.near.map((m) => m.name);
     expect(names).toContain("base-twin.svg");
@@ -110,7 +109,6 @@ describe("findNear entropy guards", () => {
       t.db,
       sourceId,
       sig({ phash: BASE_PHASH, ext: "png", name: "base-query.png", stem: "base-query" }),
-      null,
     );
     const names = buckets.near.map((m) => m.name);
     expect(names).toContain("base.png");
@@ -118,7 +116,7 @@ describe("findNear entropy guards", () => {
   });
 
   it("caps displayed similarity at 99% for identical phashes", () => {
-    const buckets = findMatches(t.db, sourceId, sig({ phash: housePhash }), null);
+    const buckets = findMatches(t.db, sourceId, sig({ phash: housePhash }));
     const copy = buckets.near.find((m) => m.name === "house-copy.svg");
     expect(copy).toBeDefined();
     expect(copy?.hamming).toBe(0);

@@ -20,7 +20,7 @@ const FORMATS: { value: HandoffFormat; label: string; ext: string; mime: string 
 ];
 
 export function ExportTab({ plan }: Props) {
-  const [format, setFormat] = useState<HandoffFormat>("json");
+  const [format, setFormat] = useState<HandoffFormat>("prompt");
   const [copied, setCopied] = useState(false);
 
   const body = useMemo(

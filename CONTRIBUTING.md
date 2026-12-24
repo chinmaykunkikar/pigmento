@@ -1,6 +1,6 @@
-# Contributing to pika
+# Contributing to pigmento
 
-Pika is a local-first developer tool. Contributions are welcome. This guide covers the workflow; the deeper engineering rules live in [`CLAUDE.md`](./CLAUDE.md) and the design system in [`DESIGN.md`](./DESIGN.md).
+Pigmento is a local-first developer tool. Contributions are welcome. This guide covers the workflow; the deeper engineering rules live in [`CLAUDE.md`](./CLAUDE.md) and the design system in [`DESIGN.md`](./DESIGN.md).
 
 ## Prerequisites
 
@@ -12,16 +12,15 @@ Pika is a local-first developer tool. Contributions are welcome. This guide cove
 ## Local setup
 
 ```sh
-git clone https://github.com/chinmaykunkikar/pika.git
-cd pika
+git clone https://github.com/chinmaykunkikar/pigmento.git
+cd pigmento
 pnpm install
-pnpm db:migrate
-pnpm pika source add /path/to/some/repo
-pnpm pika index
+pnpm pigmento source add /path/to/some/repo
+pnpm pigmento index
 pnpm dev                              # http://localhost:9900
 ```
 
-For dogfooding, point a real, asset-rich source at it. Anything Nuxt or Next-shaped works well.
+Point it at a real repo with plenty of images. Anything Nuxt or Next-shaped works well.
 
 ## Project layout
 
@@ -31,15 +30,16 @@ app/                Next 16 App Router (UI + API)
   globals.css       Tailwind v4 @theme tokens
 components/         Client components, organized by feature
   brand/            PikaMark, PikaWordmark
-  primitives/       Reusable UI primitives (Button, Chip, Toggle, ...)
+  primitives/       Reusable UI primitives (Button, Toggle, Kbd, ...)
 lib/
   db/               Drizzle schema, client, queries, migrations
-  indexer/          Scan, hash, phash, meta, svg, color, usage, cluster, styles
-  match/            Signature, heuristics, normalize, optional CLIP
-  plan/             Schema, parse, validate, export, dispatch/
+  indexer/          Scan, hash, phash, meta, svg, color, usage, exact copies
+  match/            Signature, find
+  mcp/              MCP server for coding agents
+  plan/             Schema, build, prompt, export
   queries/          TanStack Query key factory + hooks
   store.ts          Zustand UI-only state
-scripts/pika.ts     CLI entry (commander)
+scripts/pigmento.ts CLI entry (commander)
 ```
 
 ## Style
@@ -70,7 +70,7 @@ These exist for a reason; please don't cross them:
 
 - UI never imports from `lib/db/` or `lib/indexer/`. Data flows through `app/api/**` via TanStack Query.
 - API handlers never walk the filesystem; only the indexer touches disk.
-- The indexer (and the plan CRUD endpoints) are the only writers. The UI is read-only outside the plan builder.
+- The indexer is the only writer, apart from adding a source. Nothing changes images in the user's repo.
 - Every UI-facing query must hit an index. Lists over 200 rows must virtualize via `@tanstack/react-virtual`.
 - Don't add CSS-in-JS, ESLint, Prettier, or a second component library. We use Tailwind, Biome, and Radix.
 
@@ -98,10 +98,10 @@ The body should explain the *why* if it isn't already obvious from the diff. Avo
 ## Adding a new indexer stage
 
 1. Write a pure function in `lib/indexer/<stage>.ts` with typed input and output.
-2. Sequence it in `scripts/pika.ts` inside a `db.transaction()`.
+2. Sequence it in `lib/indexer/run.ts`, writing inside a `db.transaction()`.
 3. New columns: edit `lib/db/schema.ts`, then `pnpm db:generate && pnpm db:migrate`.
 4. Add any new query in `lib/db/queries/*.ts`.
-5. Run `pnpm pika index --full` against a real source to verify end-to-end.
+5. Run `pnpm pigmento index --full` against a real source to verify end-to-end.
 
 ## Adding a new API route
 
@@ -110,28 +110,18 @@ The body should explain the *why* if it isn't already obvious from the diff. Avo
 3. Wrap the response in `ApiResponse<T>`: `{ success: true, data }` or `{ success: false, error }`.
 4. Add a matching `useQuery` / `useMutation` hook in the consuming component or `lib/queries/`.
 
-## Adding a new agent harness
-
-1. Create `lib/plan/dispatch/<harness>.ts` exporting a `Harness` per `lib/plan/dispatch/types.ts`.
-2. Register it in `lib/plan/dispatch/registry.ts`.
-3. `isReady(mode)` should probe for CLI presence and any required auth state.
-4. `run(input, signal)` yields `DispatchEvent`s and treats abort as SIGTERM, then SIGKILL after a short grace window.
-5. Flip the `ready` flag in `components/plan/DispatchTab.tsx::HARNESSES`.
-
 ## Testing
 
-There is no automated test suite yet. Verification today:
+- `pnpm typecheck && pnpm lint && pnpm test`
+- `pnpm dev` and walk through the screens you changed
+- For DB changes: `pnpm db:studio` and verify counts and indexes
+- For indexer changes: `pnpm pigmento index --full` against a real codebase
 
-- `pnpm typecheck && pnpm lint`
-- `pnpm dev` and dogfood the affected screens
-- For DB phases: `pnpm db:studio` and verify counts/indexes
-- For indexer phases: `pnpm pika index --full` against a real codebase
-
-If you're adding a feature that warrants tests, integration tests should hit a real `data/test.db` seeded by a fixture, not a mocked DB.
+Tests use a real SQLite database in a temp folder, not a mocked one. See `tests/helpers`.
 
 ## Reporting issues
 
-Open a GitHub issue with: what you expected, what happened, and the smallest repro you can give us. Logs from `pnpm pika status` or the indexer help. If it's a UI issue, a screenshot is worth more than a paragraph.
+Open a GitHub issue with: what you expected, what happened, and the smallest repro you can give us. Logs from `pnpm pigmento status` or the indexer help. If it's a UI issue, a screenshot is worth more than a paragraph.
 
 ## Code of conduct
 

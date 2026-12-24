@@ -1,36 +1,27 @@
-<p>
-  <img src="./docs/hero.png" alt="pika · every image in your repo, in one place" />
-</p>
-
 # pigmento
 
-> Every image in your repo, in one place.
+> Do we already have this icon?
 
-Pigmento points at a codebase and gives you a browsable surface for every
-icon, illustration, and image inside it. It clusters duplicates and
-near-duplicates by perceptual similarity, shows where each asset is
-referenced across the source, and hands the cleanup plan to a coding
-agent that opens a PR.
+Pigmento indexes every image in a codebase, so you can check for one before you
+add another. Drop in a picture and it shows the closest images you already have,
+where each one lives, and how many places use it.
 
-Local-first. Runs on your machine. Nothing is uploaded. The agent-facing MCP server (`pigmento mcp`) is local stdio only: no network listener, no remote transport.
+Local-first. Runs on your machine. Nothing is uploaded. The MCP server for coding
+agents (`pigmento mcp`) is local stdio only: no network listener, no remote transport.
 
 ```
 local-first · macos · linux · windows · MIT
 ```
 
-![Pika · folder tree, asset grid, and detail drawer side by side](./docs/screenshots/grid.png)
-
----
-
 ## What it does
 
-- **Scans** every image and icon under one or more local source roots.
-- **Groups** by content hash, perceptual hash, optional CLIP embedding, and filename family.
-- **Maps references** across your code and styles so you know what's safe to merge or delete.
-- **Builds a cleanup plan** in the app: pick a canonical, queue the dupes, mark unused assets.
-- **Hands off to an agent** (Claude Code today; Cursor, Codex, aider stubbed) which rewrites imports and opens a PR.
+- Scans every image and icon file under one or more local folders.
+- Finds exact copies by content, look-alikes by how they are drawn, and images with similar names.
+- Shows where each image is referenced in your code and styles, and which ones nothing references.
+- Collects copies to merge and images to review into a cleanup plan you can paste into any coding agent.
+- Lets coding agents run the same search before they add an icon.
 
-It's not a build tool, not a CDN, not a Figma plugin. It's the *map* of the asset surface that none of those give you.
+Icons written as code (inline SVG components) and icon packages are not indexed yet.
 
 ## Quick start
 
@@ -40,7 +31,6 @@ Prerequisites: Node 24, [pnpm 10](https://pnpm.io). On macOS, if you have libvip
 git clone https://github.com/chinmaykunkikar/pigmento.git
 cd pigmento
 pnpm install
-pnpm db:migrate
 pnpm pigmento source add /path/to/your/repo
 pnpm pigmento index
 pnpm dev
@@ -48,53 +38,17 @@ pnpm dev
 
 The app opens at `http://localhost:9900`. Add more sources from the sidebar at any time, or via the CLI.
 
-## The three views
+## In the app
 
-**Grid.** A high-density gallery of every image in the repo. Filter by folder, type, ref count, or search.
+**Grid.** Every image in the repo. Filter by folder, file type, unused, or search. Click one to see its exact copies, look-alikes, and references.
 
-**Clusters.** Pigmento collapses look-alikes into a single row. The eleven logos you exported four times all live here, with the highest-resolution version recommended as canonical and an `UNUSED` flag on anything with zero references.
+**Match.** Drop or paste an image and see whether the repo already has it.
 
-![Near-duplicate clusters](./docs/screenshots/clusters-near.png)
+**Plan.** Queue exact copies to merge, or select images to flag for review, then copy the plan as a prompt, JSON, CSV, or YAML. Pigmento never changes your images itself.
 
-**Match.** Drop any image onto the window and pigmento tells you whether a near-match already exists in the codebase, before you commit a new one.
+## For coding agents
 
-![Match a dropped file](./docs/screenshots/match.png)
-
-## Agent handoff
-
-From the app, queue a set of merges and deletes into a cleanup plan. Pigmento emits a structured `plan.json` and a small CLI bridge hands it to your agent harness. The agent rewrites imports, deletes the redundant assets, and opens a PR. You stay in control of which clusters merge.
-
-![Plan dispatch panel · pick a harness, mode, and send to the agent](./docs/screenshots/dispatch.png)
-
-The wire format is plain JSON validated by `lib/plan/schema.ts` (the example below is abbreviated; every action kind carries full asset refs):
-
-```json
-{
-  "version": "pika/plan v1",
-  "id": "plan-3f2a",
-  "name": "logo cleanup",
-  "sourceId": 1,
-  "sourceLabel": "cohort-live-web",
-  "createdAt": 1764979200000,
-  "updatedAt": 1764979200000,
-  "actions": [
-    {
-      "id": "act-1",
-      "createdAt": 1764979200000,
-      "kind": "merge-exact",
-      "hashKey": "c0ffee42",
-      "keep": { "assetId": 12, "relPath": "public/logo.svg", "name": "logo.svg", "size": 4096, "usageCount": 24 },
-      "drop": [{ "assetId": 31, "relPath": "src/marketing/brand-logo.svg", "name": "brand-logo.svg", "size": 4096, "usageCount": 2 }]
-    },
-    {
-      "id": "act-2",
-      "createdAt": 1764979200000,
-      "kind": "delete-unused",
-      "drop": [{ "assetId": 44, "relPath": "archive/logo-old.svg", "name": "logo-old.svg", "size": 9120, "usageCount": 0 }]
-    }
-  ]
-}
-```
+`pigmento mcp` serves one tool, `find_similar_asset`: given an image file, it returns the closest images already in the repo. `pigmento init` adds a short note to `CLAUDE.md` or `AGENTS.md` telling agents to call it before adding an icon.
 
 ## Stack
 
@@ -104,32 +58,24 @@ The wire format is plain JSON validated by `lib/plan/schema.ts` (the example bel
 | App | Next 16 App Router, React 19, TypeScript strict |
 | Styling | Tailwind CSS v4 (CSS-first config) + Radix Primitives + cmdk |
 | Data | SQLite via better-sqlite3 with WAL, Drizzle ORM |
-| Indexing | sharp (dims, raster, pHash), xxhash-wasm (content hash), optional CLIP embeddings |
-| Search | SQLite FTS5 + Fuse.js |
+| Indexing | sharp (dimensions, raster, perceptual hash), xxhash-wasm (content hash) |
+| Search | SQLite FTS5 |
 | Lint/format | Biome (one tool) |
 
-Architecture boundaries are strict: UI never imports from `lib/db/` or `lib/indexer/`; everything goes through `app/api/**` via TanStack Query. The indexer is the only writer (plus plan CRUD). See [`CLAUDE.md`](./CLAUDE.md) for the engineering rules and [`DESIGN.md`](./DESIGN.md) for the design system.
+UI never imports from `lib/db/` or `lib/indexer/`; everything goes through `app/api/**` via TanStack Query. The indexer is the only writer. See [`CLAUDE.md`](./CLAUDE.md) for the engineering rules and [`DESIGN.md`](./DESIGN.md) for the design system.
 
 ## Configuration
 
-`pigmento.config.ts` at the repo root holds source roots, code/style scan paths, ignore globs, and harness settings:
+`pigmento.config.ts` at the repo root:
 
 ```ts
 import type { Config } from "./lib/config/schema";
 
 const config: Config = {
-  sources: [],
   codeRoots: ["./src", "./app", "./pages", "./layouts"],
-  styleRoots: ["./assets/css", "./src/styles"],
   extensions: ["svg", "png", "jpg", "jpeg", "webp", "gif"],
   ignore: ["**/node_modules/**", "**/.next/**", "**/.nuxt/**", "**/dist/**"],
-  dbPath: "./data/pika.db",
-  phash: { enabled: true, maxHamming: 12 },
-  clip: { enabled: false },
   usage: { maxHitsPerAsset: 50 },
-  agent: {
-    harnesses: { "claude-code": { bin: "claude", cwd: "./" } },
-  },
 };
 
 export default config;
@@ -140,16 +86,19 @@ export default config;
 ```sh
 pnpm dev                        # next dev on :9900
 pnpm build && pnpm start        # production build
-pnpm pigmento                   # CLI: source, index, status, match, plan
 pnpm pigmento source add <path>
+pnpm pigmento source list
 pnpm pigmento index [--full]
 pnpm pigmento status
 pnpm pigmento match <file>      # find near-matches for a file
+pnpm pigmento mcp               # MCP server for coding agents
+pnpm pigmento init              # add the agent note to CLAUDE.md / AGENTS.md
 pnpm db:generate                # drizzle-kit generate from schema diff
 pnpm db:migrate                 # apply pending migrations
 pnpm db:studio                  # web UI for the SQLite store
 pnpm typecheck
 pnpm lint
+pnpm test
 pnpm fmt
 ```
 

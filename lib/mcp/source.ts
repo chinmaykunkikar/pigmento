@@ -59,8 +59,7 @@ export type ResolvedRepo = {
 };
 
 // Resolves the mounted repo (git top-level of cwd) to its one source row, cold-
-// starting a synchronous index (D4.3) when the repo has never been indexed. Shared
-// by the MCP server, `check`, and `context`.
+// starting a synchronous index (D4.3) when the repo has never been indexed.
 export async function resolveRepoSource(
   opts: { cwd?: string; onProgress?: (ev: StageEvent) => void } = {},
 ): Promise<ResolvedRepo> {

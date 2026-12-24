@@ -1,19 +1,13 @@
 import { fail, ok } from "@/lib/api/response";
-import { getConfig } from "@/lib/config/load";
 import { getDb } from "@/lib/db/client";
-import { findMatches, type MatchBuckets } from "@/lib/db/queries/matches";
+import type { MatchBuckets } from "@/lib/db/queries/matches";
 import { getSource } from "@/lib/db/queries/sources";
-import { embedImage } from "@/lib/match/clip";
-import { type ClipHealth, clipHealth } from "@/lib/match/embedding-cache";
-import { isAllowedExt, normalizeExt, type QuerySignature } from "@/lib/match/ext";
-import { MAX_MATCH_BYTES } from "@/lib/match/find";
-import { computeSignature } from "@/lib/match/signature";
+import { isAllowedExt, type QuerySignature } from "@/lib/match/ext";
+import { MAX_MATCH_BYTES, matchFile } from "@/lib/match/find";
 
 export type MatchResponse = {
   signature: QuerySignature;
   buckets: MatchBuckets;
-  clipEnabled: boolean;
-  clipHealth: ClipHealth;
 };
 
 export async function POST(req: Request) {
@@ -50,27 +44,6 @@ export async function POST(req: Request) {
   const source = getSource(db, sourceId);
   if (!source) return fail("source not found", 404);
 
-  const config = await getConfig();
-  const clipEnabled = config.clip.enabled;
-
   const buf = Buffer.from(await file.arrayBuffer());
-  const [signature, embedding] = await Promise.all([
-    computeSignature(buf, file.name),
-    clipEnabled
-      ? embedImage(buf, normalizeExt(file.name))
-          .then((r) => r.vec)
-          .catch((err) => {
-            console.warn(`match: embedding failed for ${file.name}:`, err);
-            return null;
-          })
-      : Promise.resolve(null),
-  ]);
-  const buckets = findMatches(db, sourceId, signature, embedding);
-
-  return ok<MatchResponse>({
-    signature,
-    buckets,
-    clipEnabled,
-    clipHealth: clipHealth(db, sourceId),
-  });
+  return ok<MatchResponse>(await matchFile(db, sourceId, buf, file.name));
 }

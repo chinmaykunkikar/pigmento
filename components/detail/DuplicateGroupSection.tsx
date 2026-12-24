@@ -1,63 +1,50 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import type { ClusterDetail, NameSibling, NearDuplicate } from "@/lib/db/queries/asset-detail";
+import type { ExactCopies, NameSibling, NearDuplicate } from "@/lib/db/queries/asset-detail";
+import type { Asset } from "@/lib/db/schema";
+import { useSelectedSource } from "@/lib/hooks/useSelectedSource";
+import { mergeExactAction } from "@/lib/plan/build";
 import { useExplorerStore } from "@/lib/store";
 import { Tag, TriangleAlert } from "../icons";
+import { AddToPlanButton } from "../plan/AddToPlanButton";
 
 const MAX_VISIBLE = 10;
 
 type Props = {
-  clusters: ClusterDetail[];
+  exactCopies: ExactCopies | null;
   nearDuplicates: NearDuplicate[];
   nameSiblings: NameSibling[];
-  currentAssetId: number;
-  currentAssetName: string;
+  currentAsset: Asset;
 };
 
 export function DuplicateGroupSection({
-  clusters,
+  exactCopies,
   nearDuplicates,
   nameSiblings,
-  currentAssetId,
-  currentAssetName,
+  currentAsset,
 }: Props) {
-  const hashClusters = clusters.filter((c) => c.kind === "hash");
-  const hasAny = hashClusters.length > 0 || nearDuplicates.length > 0 || nameSiblings.length > 0;
+  const hasAny = exactCopies !== null || nearDuplicates.length > 0 || nameSiblings.length > 0;
   if (!hasAny) return null;
 
   return (
     <div className="border-b border-border">
-      {hashClusters.map((c) => (
-        <HashBlock
-          key={c.id}
-          cluster={c}
-          currentAssetId={currentAssetId}
-          currentAssetName={currentAssetName}
-        />
-      ))}
+      {exactCopies ? <ExactBlock copies={exactCopies} currentAsset={currentAsset} /> : null}
       {nearDuplicates.length > 0 ? (
-        <NearBlock items={nearDuplicates} currentAssetName={currentAssetName} />
+        <NearBlock items={nearDuplicates} currentAssetName={currentAsset.name} />
       ) : null}
       {nameSiblings.length > 0 ? (
-        <NameBlock items={nameSiblings} currentAssetName={currentAssetName} />
+        <NameBlock items={nameSiblings} currentAssetName={currentAsset.name} />
       ) : null}
     </div>
   );
 }
 
-function HashBlock({
-  cluster,
-  currentAssetId,
-  currentAssetName,
-}: {
-  cluster: ClusterDetail;
-  currentAssetId: number;
-  currentAssetName: string;
-}) {
+function ExactBlock({ copies, currentAsset }: { copies: ExactCopies; currentAsset: Asset }) {
   const openAsset = useExplorerStore((s) => s.openAsset);
-  const visible = cluster.members.slice(0, MAX_VISIBLE);
-  const hidden = Math.max(0, cluster.members.length - visible.length);
+  const source = useSelectedSource();
+  const visible = copies.members.slice(0, MAX_VISIBLE);
+  const hidden = Math.max(0, copies.members.length - visible.length);
 
   return (
     <div>
@@ -67,18 +54,27 @@ function HashBlock({
           <span className="text-2xs font-semibold uppercase tracking-wider">Exact duplicates</span>
         </span>
         <span className="rounded-xs bg-sunken px-1.5 py-px font-mono text-2xs font-medium text-text-2">
-          {cluster.size}
+          {copies.members.length}
         </span>
+        <span className="flex-1" />
+        {source ? (
+          <AddToPlanButton
+            action={mergeExactAction(copies)}
+            sourceId={source.id}
+            sourceLabel={source.label}
+            size="sm"
+          />
+        ) : null}
       </div>
       <div className="px-3 pb-2.5">
         {visible.map((m) => {
-          const isCurrent = m.assetId === currentAssetId;
+          const isCurrent = m.assetId === currentAsset.id;
           return (
             <button
               type="button"
               key={m.assetId}
               disabled={isCurrent}
-              onClick={() => openAsset(m.assetId, currentAssetName)}
+              onClick={() => openAsset(m.assetId, currentAsset.name)}
               className="grid w-full grid-cols-[auto_1fr_auto_auto] items-center gap-2 border-b border-divider py-1 text-left transition-colors last:border-b-0 hover:bg-hover disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent"
             >
               <span
@@ -106,9 +102,7 @@ function HashBlock({
           );
         })}
         {hidden > 0 ? (
-          <div className="mt-1 font-mono text-2xs text-text-3">
-            +{hidden} more · open cluster view (coming soon)
-          </div>
+          <div className="mt-1 font-mono text-2xs text-text-3">+{hidden} more</div>
         ) : null}
       </div>
     </div>

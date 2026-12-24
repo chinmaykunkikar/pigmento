@@ -6,17 +6,6 @@ export const ConfigSchema = z.object({
   ignore: z
     .array(z.string())
     .default(["**/node_modules/**", "**/.next/**", "**/.nuxt/**", "**/dist/**"]),
-  phash: z
-    .object({
-      enabled: z.boolean().default(true),
-      maxHamming: z.number().int().min(0).max(64).default(12),
-    })
-    .default({ enabled: true, maxHamming: 12 }),
-  clip: z
-    .object({
-      enabled: z.boolean().default(false),
-    })
-    .default({ enabled: false }),
   usage: z
     .object({
       maxHitsPerAsset: z.number().int().min(1).default(50),

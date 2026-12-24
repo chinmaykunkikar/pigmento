@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { Plan, PlanAction } from "./plan/schema";
+import { type Plan, type PlanAction, planAction } from "./plan/schema";
 
 const LEGACY_UI_KEY = "pika:ui";
 
@@ -22,8 +22,34 @@ const uiStorage = createJSONStorage(() => {
   };
 });
 
-export type ImagesView = "grid" | "clusters" | "match";
-export type ClustersMode = "exact" | "near" | "name";
+export function migrateUiState(persistedState: unknown, version: number): ExplorerState {
+  if (!persistedState || typeof persistedState !== "object") {
+    return persistedState as ExplorerState;
+  }
+  const s = { ...persistedState } as Record<string, unknown>;
+  if (version < 1) {
+    delete s.drawerOpen;
+    delete s.selectedAssetId;
+  }
+  if (version < 2) {
+    if (s.view === "grid" || s.view === "match") s.imagesView = s.view;
+    delete s.view;
+    delete s.viewManuallySet;
+  }
+  if (version < 3) {
+    if (s.imagesView !== "match") s.imagesView = "grid";
+    delete s.clustersMode;
+    const plan = s.draftPlan as Plan | null | undefined;
+    const actions = Array.isArray(plan?.actions) ? plan.actions : null;
+    s.draftPlan =
+      plan && actions
+        ? { ...plan, actions: actions.filter((a) => planAction.safeParse(a).success) }
+        : null;
+  }
+  return s as unknown as ExplorerState;
+}
+
+export type ImagesView = "grid" | "match";
 export const EXT_FILTERS = ["svg", "png", "jpg", "webp", "gif"] as const;
 export type ExtFilter = (typeof EXT_FILTERS)[number];
 
@@ -67,7 +93,6 @@ export type ExplorerState = {
   selectedAssetId: number | null;
   assetHistory: AssetHistoryEntry[];
   imagesView: ImagesView;
-  navManuallySet: boolean;
   drawerOpen: boolean;
   boundingBoxes: boolean;
   previewBackdrop: PreviewBackdrop;
@@ -84,9 +109,6 @@ export type ExplorerState = {
   goBackAsset: () => void;
   closeDrawer: () => void;
   setImagesView: (view: ImagesView) => void;
-  setNavManuallySet: (v: boolean) => void;
-  clustersMode: ClustersMode;
-  setClustersMode: (mode: ClustersMode) => void;
   setDrawerOpen: (open: boolean) => void;
   setBoundingBoxes: (on: boolean) => void;
   setPreviewBackdrop: (backdrop: PreviewBackdrop) => void;
@@ -133,7 +155,6 @@ export const useExplorerStore = create<ExplorerState>()(
       selectedAssetId: null,
       assetHistory: [],
       imagesView: "grid",
-      navManuallySet: false,
       drawerOpen: false,
       boundingBoxes: false,
       previewBackdrop: "checker",
@@ -178,10 +199,7 @@ export const useExplorerStore = create<ExplorerState>()(
           };
         }),
       closeDrawer: () => set({ drawerOpen: false, selectedAssetId: null, assetHistory: [] }),
-      setImagesView: (imagesView) => set({ imagesView, navManuallySet: true }),
-      setNavManuallySet: (navManuallySet) => set({ navManuallySet }),
-      clustersMode: "exact",
-      setClustersMode: (clustersMode) => set({ clustersMode }),
+      setImagesView: (imagesView) => set({ imagesView }),
       setDrawerOpen: (drawerOpen) => set({ drawerOpen }),
       setBoundingBoxes: (boundingBoxes) => set({ boundingBoxes }),
       setPreviewBackdrop: (previewBackdrop) => set({ previewBackdrop }),
@@ -318,31 +336,12 @@ export const useExplorerStore = create<ExplorerState>()(
     {
       name: "pigmento:ui",
       storage: uiStorage,
-      version: 2,
-      migrate: (persistedState, version) => {
-        if (!persistedState || typeof persistedState !== "object") {
-          return persistedState as ExplorerState;
-        }
-        const s = persistedState as Record<string, unknown>;
-        if (version < 1) {
-          delete s.drawerOpen;
-          delete s.selectedAssetId;
-        }
-        if (version < 2) {
-          if (s.view === "grouped" || s.view === "duplicates") s.view = "clusters";
-          if (s.view === "grid" || s.view === "clusters" || s.view === "match") {
-            s.imagesView = s.view;
-          }
-          delete s.view;
-          delete s.viewManuallySet;
-        }
-        return persistedState as ExplorerState;
-      },
+      version: 3,
+      migrate: migrateUiState,
       partialize: (state) => ({
         selectedSourceId: state.selectedSourceId,
         selectedFolder: state.selectedFolder,
         imagesView: state.imagesView,
-        clustersMode: state.clustersMode,
         boundingBoxes: state.boundingBoxes,
         previewBackdrop: state.previewBackdrop,
         unusedOnly: state.unusedOnly,
