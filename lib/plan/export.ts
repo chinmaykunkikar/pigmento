@@ -23,6 +23,7 @@ function serializeCsv(plan: Plan): string {
     "name",
     "size",
     "usage_count",
+    "maybe_count",
     "cluster_key",
   ].join(",");
   const rows: string[] = [header];
@@ -31,7 +32,18 @@ function serializeCsv(plan: Plan): string {
     if (a.kind === "review-group") {
       for (const r of a.assetRefs) {
         rows.push(
-          [a.id, a.kind, "review", r.assetId, r.relPath, r.name, r.size, r.usageCount, ""]
+          [
+            a.id,
+            a.kind,
+            "review",
+            r.assetId,
+            r.relPath,
+            r.name,
+            r.size,
+            r.usageCount,
+            r.maybeCount,
+            "",
+          ]
             .map(csvCell)
             .join(","),
         );
@@ -48,6 +60,7 @@ function serializeCsv(plan: Plan): string {
         keepName(a),
         keepSize(a),
         keepUsage(a),
+        hasKeep(a) ? a.keep.maybeCount : "",
         key,
       ]
         .map(csvCell)
@@ -55,7 +68,18 @@ function serializeCsv(plan: Plan): string {
     );
     for (const d of a.drop) {
       rows.push(
-        [a.id, a.kind, "drop", d.assetId, d.relPath, d.name, d.size, d.usageCount, key]
+        [
+          a.id,
+          a.kind,
+          "drop",
+          d.assetId,
+          d.relPath,
+          d.name,
+          d.size,
+          d.usageCount,
+          d.maybeCount,
+          key,
+        ]
           .map(csvCell)
           .join(","),
       );
@@ -109,6 +133,7 @@ function yamlAsset(a: AssetRef, indent: number, dashed = false): string {
     `${subPad}name: ${yamlStr(a.name)}`,
     `${subPad}size: ${a.size}`,
     `${subPad}usageCount: ${a.usageCount}`,
+    `${subPad}maybeCount: ${a.maybeCount}`,
   ];
   return lines.join("\n");
 }

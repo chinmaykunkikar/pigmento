@@ -76,7 +76,6 @@ None is needed. To change what Pigmento reads, add a `pigmento.config.ts` to the
 export default {
   extensions: ["svg", "png", "jpg", "jpeg", "webp", "gif"],
   ignore: ["**/node_modules/**", "**/.next/**", "**/.nuxt/**", "**/dist/**"],
-  usage: { maxHitsPerAsset: 50 },
 };
 ```
 

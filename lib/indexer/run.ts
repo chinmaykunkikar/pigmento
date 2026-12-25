@@ -153,7 +153,6 @@ async function runStages(opts: IndexerOptions): Promise<void> {
       codeRoots: [source.root, ...outsideRoots(source.root, config.codeRoots)],
       ignore: config.ignore,
       assets: allAssets,
-      maxHitsPerAsset: config.usage.maxHitsPerAsset,
     });
     const n = rebuildUsages(db, sourceId, hits);
     return { result: n, detail: `${n} hits` };

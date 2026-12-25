@@ -8,6 +8,7 @@ const assetRef = z.object({
   name: z.string().min(1),
   size: z.number().int().nonnegative(),
   usageCount: z.number().int().nonnegative().default(0),
+  maybeCount: z.number().int().nonnegative().default(0),
 });
 
 const baseAction = z.object({

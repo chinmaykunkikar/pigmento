@@ -12,11 +12,21 @@ import {
   searchNames,
 } from "@/lib/search/stock";
 import { type Context, copiesOf, layOut, MANY } from "@/lib/search/views";
+import { maybeText, usesText } from "@/lib/search/wording";
 
 let nextId = 1;
 function image(path: string, more: Partial<StockImage> = {}): StockImage {
   const id = nextId++;
-  const rest = { size: 10, width: 24, height: 24, uses: 1, pale: false, across: id, down: 0 };
+  const rest = {
+    size: 10,
+    width: 24,
+    height: 24,
+    uses: 1,
+    maybe: 0,
+    pale: false,
+    across: id,
+    down: 0,
+  };
   const kind = "icon" as const;
   return { id, path, kind, hash: `hash-${id}`, ...rest, ...more };
 }
@@ -149,6 +159,26 @@ describe("icons and pictures", () => {
   });
 });
 
+describe("uses", () => {
+  it("keeps an image that might be used out of the unreferenced ones", () => {
+    const { unused } = buildStock([
+      image("used.svg"),
+      image("maybe.svg", { uses: 0, maybe: 2 }),
+      image("quiet.svg", { uses: 0 }),
+    ]);
+    expect(names(unused)).toEqual(["quiet.svg"]);
+  });
+
+  it("says how sure it is", () => {
+    expect(usesText({ uses: 1200, maybe: 4 })).toBe("1,200 uses");
+    expect(usesText({ uses: 0, maybe: 4 })).toBe("might be used");
+    expect(usesText({ uses: 0, maybe: 0 })).toBe("no reference found");
+    expect(maybeText({ uses: 0, maybe: 1 })).toBe("Might be used in 1 place");
+    expect(maybeText({ uses: 3, maybe: 2 })).toBe("Might be used in 2 more places");
+    expect(maybeText({ uses: 3, maybe: 50 })).toBe("Might be used in 50+ more places");
+  });
+});
+
 describe("cleanup plan", () => {
   const { items } = buildStock([
     image("a/old.svg", { hash: "same", uses: 0 }),
@@ -171,6 +201,20 @@ describe("cleanup plan", () => {
     });
     expect(prompt).toContain("Keep: `b/home.svg`");
     expect(prompt).toContain("Drop: `a/old.svg`");
+  });
+
+  it("tells the agent about lines that might mean a dropped file", () => {
+    const { items: copies } = buildStock([
+      image("a/home.svg", { hash: "same", uses: 2 }),
+      image("b/home.svg", { hash: "same", uses: 1, maybe: 3 }),
+    ]);
+    const at = { createdAt: 1, updatedAt: 1, sourceId: 1, sourceLabel: "repo" };
+    const actions = [mergeCopies(copies)];
+    expect(
+      generatePrompt({ version: planFormatVersion, id: "plan-2", name: "Cleanup", actions, ...at }),
+    ).toContain(
+      "Drop: `b/home.svg` (1 reference to rewrite; check 3 more that name this file but could mean another one)",
+    );
   });
 
   it("never plans to merge a file into itself, even after the list was loaded again", () => {

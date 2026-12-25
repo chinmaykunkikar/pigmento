@@ -40,7 +40,7 @@ function headlineFor(key: FilterKey, kind: Kind, rows: number, stock: Stock) {
   return {
     tone: "plain" as const,
     title: `${plural(rows, kind)} with no reference`,
-    note: "Pigmento found no mention of these file names in the code. Check before you delete any.",
+    note: "Pigmento found no line in the code that leads to these images. Check before you delete any.",
   };
 }
 

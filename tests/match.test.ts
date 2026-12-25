@@ -215,7 +215,7 @@ describe("the stock the page loads", () => {
       ["house.svg", 1],
     ]);
     expect(listThumbs(t.db, source.id)).toHaveLength(3);
-    expect(listUsages(t.db, stock[2]?.id ?? 0)).toEqual([{ path: "app.ts", line: 1 }]);
+    expect(listUsages(t.db, stock[2]?.id ?? 0)).toEqual([{ path: "app.ts", line: 1, sure: true }]);
   });
 
   it("counts a reference once when a code folder is inside the project", async () => {

@@ -102,7 +102,7 @@ export function buildServer(): McpServer {
     "find_similar_asset",
     {
       title: "Find similar asset",
-      description: `Find out whether the repo already has an icon or image like this one. Icons are compared by shape, photos and illustrations as whole images. Returns a verdict (same, near, drawn, named, close, none) and the closest files, best first. ${FIRST_CALL}`,
+      description: `Find out whether the repo already has an icon or image like this one. Icons are compared by shape, photos and illustrations as whole images. Returns a verdict (same, near, drawn, named, close, none) and the closest files, best first. usageCount is lines that use that exact file; maybeUsageCount is lines that name it but could mean another file. ${FIRST_CALL}`,
       inputSchema: {
         path: z.string().describe("path to an image file inside the repo or OS temp dir"),
         topN: z.number().int().min(1).max(50).optional().describe("max results (default 10)"),

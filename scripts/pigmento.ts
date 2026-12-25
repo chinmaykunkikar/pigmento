@@ -2,9 +2,10 @@ import { readFile, stat } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { Command } from "commander";
 import { loadConfig } from "@/lib/config/load";
-import { getDb } from "@/lib/db/client";
+import { type Db, getDb } from "@/lib/db/client";
 import { countAssets } from "@/lib/db/queries/assets";
 import { getSource, listSources } from "@/lib/db/queries/sources";
+import type { Source } from "@/lib/db/schema";
 import { runIndexer } from "@/lib/indexer/run";
 import { isAllowedExt } from "@/lib/match/ext";
 import { PictureProblem, type Problem, type RankedImage, rankMatches } from "@/lib/match/find";
@@ -13,7 +14,7 @@ import { runInit } from "@/lib/mcp/init";
 import { readToolLogTail } from "@/lib/mcp/log";
 import { realpathOrSelf } from "@/lib/mcp/repo";
 import { runMcpServer } from "@/lib/mcp/server";
-import { resolveRepoSource } from "@/lib/mcp/source";
+import { doIndex, resolveRepoSource } from "@/lib/mcp/source";
 import { forgetProject, openProject } from "@/lib/projects";
 import { version } from "@/lib/version";
 import { openPage } from "./open";
@@ -113,9 +114,8 @@ program
 
     const db = getDb();
     const source = opts.source
-      ? getSource(db, Number(opts.source))
+      ? await readProject(db, Number(opts.source))
       : (await resolveRepoSource()).source;
-    if (!source) throw new Error(`no project has id ${opts.source}`);
 
     const buf = await readFile(abs);
     const found = await rankMatches(db, source, buf, basename(abs), top).catch((e) => {
@@ -161,6 +161,16 @@ function printToolCalls(): void {
   }
 }
 
+async function readProject(db: Db, id: number): Promise<Source> {
+  const known = getSource(db, id);
+  if (known && !known.lastIndexedAt) {
+    await doIndex(db, known.root, await loadConfig(known.root));
+  }
+  const source = getSource(db, id);
+  if (!source) throw new Error(`no project has id ${id}`);
+  return source;
+}
+
 function refs(n: number): string {
   return `${String(n).padStart(3)} ref${n === 1 ? " " : "s"}`;
 }
@@ -172,8 +182,9 @@ function headline(verdict: VerdictKind, project: string): string {
   return `${project} may have it`;
 }
 
-function row({ score, usageCount, relPath }: RankedImage): string {
-  return `  ${String(Math.round(score * 100)).padStart(3)}%  ${refs(usageCount)}  ${relPath}`;
+function row({ score, usageCount, maybeUsageCount, relPath }: RankedImage): string {
+  const maybe = maybeUsageCount > 0 ? `  (${maybeUsageCount} more might be this one)` : "";
+  return `  ${String(Math.round(score * 100)).padStart(3)}%  ${refs(usageCount)}  ${relPath}${maybe}`;
 }
 
 program.parseAsync(process.argv).catch((e) => {

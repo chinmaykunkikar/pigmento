@@ -1,5 +1,6 @@
 import type { PictureMatch } from "@/lib/match/find";
 import type { Kind } from "@/lib/match/kind";
+import type { Item } from "./stock";
 import type { Group } from "./views";
 
 export type Tone = "sure" | "maybe" | "plain";
@@ -98,9 +99,18 @@ export function problemText(problem: string, project: string): string {
   return "Pigmento couldn’t check that picture. Is it still running? Try again.";
 }
 
+type Uses = Pick<Item, "uses" | "maybe">;
+
 const COUNTED = 50;
 
-export function usesText(uses: number, one = "use"): string {
-  if (uses === 0) return "no reference found";
-  return uses < COUNTED ? plural(uses, one) : `${uses}+ ${one}s`;
+export function usesText({ uses, maybe }: Uses): string {
+  if (uses > 0) return plural(uses, "use");
+  return maybe > 0 ? "might be used" : "no reference found";
+}
+
+export function maybeText({ uses, maybe }: Uses): string {
+  const more = uses > 0 ? "more " : "";
+  return maybe < COUNTED
+    ? `Might be used in ${plural(maybe, `${more}place`)}`
+    : `Might be used in ${COUNTED}+ ${more}places`;
 }

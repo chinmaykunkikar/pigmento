@@ -108,7 +108,7 @@ export function SearchScreen({ source, stocks }: Props) {
   const { copied, copy } = useCopying(setSpoken);
   const { shown, leaving } = useLingering(scene);
   const origin = useMemo(() => originIn(wall, stock), [stock]);
-  const say = useCallback((item: Item) => setSpoken(`${item.name}, ${usesText(item.uses)}`), []);
+  const say = useCallback((item: Item) => setSpoken(`${item.name}, ${usesText(item)}`), []);
   const focusField = () => field.current?.focus();
   const split = stocks.icon.items.length > 0 && stocks.picture.items.length > 0;
   const { over, chooseFile } = usePictureInput((picture) => {
