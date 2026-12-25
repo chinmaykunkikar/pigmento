@@ -1,5 +1,6 @@
-import { basename, dirname, extname, relative } from "node:path";
+import { basename, dirname, extname } from "node:path";
 import fg from "fast-glob";
+import { relativePath } from "./paths";
 import type { ScannedFile } from "./types";
 
 export async function scan(
@@ -19,7 +20,7 @@ export async function scan(
 
   return entries.map((e): ScannedFile => {
     const absPath = e.path;
-    const relPath = relative(root, absPath);
+    const relPath = relativePath(root, absPath);
     const name = basename(absPath);
     const rawExt = extname(name).slice(1).toLowerCase();
     const ext = rawExt === "jpeg" ? "jpg" : rawExt;

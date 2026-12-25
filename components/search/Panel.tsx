@@ -127,7 +127,7 @@ function Portrait({ item, from }: { item: Item; from: Spot | null }) {
   );
 }
 
-function Sides({ scene, project, chosen }: PanelProps & { chosen: Item }) {
+function Sides({ scene, chosen }: PanelProps & { chosen: Item }) {
   const { view } = scene;
   const picture = view.type === "check" ? view.check.picture : null;
   return (
@@ -143,7 +143,7 @@ function Sides({ scene, project, chosen }: PanelProps & { chosen: Item }) {
         </Side>
       ) : null}
       <Side
-        title={view.type === "check" ? `In ${project}` : "Compared"}
+        title={view.type === "check" ? "In project" : "Compared"}
         name={chosen.name}
         dot="bg-theirs"
       >

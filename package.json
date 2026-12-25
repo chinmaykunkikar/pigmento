@@ -1,9 +1,22 @@
 {
   "name": "pigmento",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "license": "MIT",
-  "description": "Find out whether your codebase already has an icon before you add another. Local-first.",
+  "description": "Find out whether your project already has an icon before you add another. Runs on your machine.",
+  "keywords": [
+    "icons",
+    "svg",
+    "images",
+    "duplicates",
+    "mcp"
+  ],
+  "homepage": "https://github.com/chinmaykunkikar/pigmento#readme",
+  "bugs": "https://github.com/chinmaykunkikar/pigmento/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chinmaykunkikar/pigmento.git"
+  },
   "bin": {
     "pigmento": "dist/cli.js"
   },
