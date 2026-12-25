@@ -1,9 +1,10 @@
+import { Fragment } from "react";
 import { cn } from "@/lib/cn";
 import type { CodeLine } from "@/lib/db/schema";
 import type { Item } from "@/lib/search/stock";
 import { COUNTED, plural } from "@/lib/search/wording";
 import { nameOf } from "@/lib/tidy/brief";
-import { isOpen } from "@/lib/tidy/round";
+import { isLikely, isOpen } from "@/lib/tidy/round";
 import {
   type CopySet,
   changesFor,
@@ -34,6 +35,7 @@ function handTitle(left: number, nothingGone: boolean): string {
 
 export function HandOver({ tidying, sets, faceOf, shown }: Props) {
   const { listed, checked, copied, reading, problem, settle, goTo, carryOn } = tidying;
+  const { pickedForYou, takeBack } = tidying;
   const rows = listed
     .filter((set) => ORDER[statusOf(set)] < 3)
     .sort((a, b) => ORDER[statusOf(a)] - ORDER[statusOf(b)]);
@@ -45,6 +47,12 @@ export function HandOver({ tidying, sets, faceOf, shown }: Props) {
       <h1 tabIndex={-1} className={QUESTION}>
         {handTitle(left, nothingGone)}
       </h1>
+      {pickedForYou > 0 && !problem ? (
+        <p className={ABOUT}>
+          In {plural(pickedForYou, "set")}, Pigmento picked the copy your code uses most, or the
+          shortest path when they tie. <TextLink onClick={takeBack}>Take that back</TextLink>
+        </p>
+      ) : null}
       <p role={problem ? "alert" : undefined} className={ABOUT}>
         {problem || <About left={left} nothingGone={nothingGone} sets={sets} onGo={carryOn} />}
       </p>
@@ -65,7 +73,7 @@ function About({ left, nothingGone, sets, onGo }: AboutProps) {
   }
   if (left > 0) return "Pigmento read the code again. This is what doesn’t match yet.";
   const open = sets.filter(isOpen);
-  const likely = open.filter(({ maybeOnPurpose }) => !maybeOnPurpose).length;
+  const likely = open.filter(isLikely).length;
   if (likely > 0) {
     return (
       <>
@@ -215,9 +223,9 @@ export function HandPanel({ tidying }: { tidying: Tidying }) {
         {left > 0
           ? `${upper(word(done))} of ${word(merges)} ${either(merges, "set is", "sets are")} done`
           : goText(files, lines, open).map((part) => (
-              <span key={part} className="whitespace-nowrap">
-                {part}{" "}
-              </span>
+              <Fragment key={part}>
+                <span className="whitespace-nowrap">{part}</span>{" "}
+              </Fragment>
             ))}
       </PanelTitle>
       <p className="flex-none px-5 pt-3 text-md text-pretty phone:px-6">{text}</p>

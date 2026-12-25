@@ -1,5 +1,6 @@
 import { COUNTED, plural } from "@/lib/search/wording";
 import { nameOf } from "./brief";
+import { isLikely } from "./round";
 import type { Copy, CopySet } from "./status";
 
 const WORDS = [
@@ -34,6 +35,12 @@ export function openText(open: number, more: boolean): string {
   const names = either(open, "line names", "lines name");
   const them = either(open, "it", "them");
   return `${upper(counted(open))} ${more ? "more " : ""}${names} the file, but Pigmento can’t tell which copy. Your agent will check ${them}.`;
+}
+
+export function bestText(sets: CopySet[]): string {
+  const all = sets.filter((set) => set.copies.length > 1 && !set.maybeOnPurpose).length;
+  const likely = sets.filter(isLikely).length;
+  return `Pick the best in ${likely === all ? "all" : "the other"} ${likely}`;
 }
 
 const folderOf = (path: string) => path.split("/").slice(0, -1);

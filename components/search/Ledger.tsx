@@ -7,9 +7,9 @@ import type { Item, Stock } from "@/lib/search/stock";
 import type { FilterKey } from "@/lib/search/views";
 import { plural } from "@/lib/search/wording";
 import { unusedBrief } from "@/lib/tidy/brief";
-import { isOpen, type Stop } from "@/lib/tidy/round";
+import { isLikely, isOpen, type Stop } from "@/lib/tidy/round";
 import { type CopySet, isUnfinished } from "@/lib/tidy/status";
-import { either } from "@/lib/tidy/wording";
+import { bestText, either } from "@/lib/tidy/wording";
 import { Act } from "../tidy/parts";
 import { Band } from "./Band";
 import { ItemThumb } from "./Thumb";
@@ -99,7 +99,7 @@ type TidyProps = { sets: CopySet[] | undefined; onTidy: (stop: Stop) => void };
 function TidyButton({ sets = [], onTidy }: TidyProps) {
   const open = sets.filter(isOpen);
   const waiting = sets.filter(isUnfinished).length;
-  const likely = open.filter(({ maybeOnPurpose }) => !maybeOnPurpose).length;
+  const likely = open.filter(isLikely).length;
   const mixed = open.some(({ kind }) => kind === "icon") && open.some((s) => s.kind === "picture");
   let label = "Choose which ones stay";
   if (sets.length > open.length) label = "Carry on";
@@ -107,9 +107,12 @@ function TidyButton({ sets = [], onTidy }: TidyProps) {
   if (sets.length > 0 && open.length + waiting === 0) return null;
   return (
     <>
-      <Act main disabled={sets.length === 0} onClick={() => onTidy("next")} className="mt-4">
-        {label}
-      </Act>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Act main disabled={sets.length === 0} onClick={() => onTidy("next")}>
+          {label}
+        </Act>
+        {likely > 1 ? <Act onClick={() => onTidy("best")}>{bestText(sets)}</Act> : null}
+      </div>
       {open.length > 0 ? (
         <p className="mt-2 text-sm text-pretty text-text-3">
           {plural(open.length, "set")} to go{mixed ? ", pictures included" : ""}.

@@ -42,7 +42,7 @@ One page. Every image in the project is on the left, in two tabs: **Icons**, and
 - **Type a name.** It also finds other words for the same thing: "bin" finds `trash.svg`.
 - **Give it a picture.** Paste or drop an icon, a screenshot, or SVG or JSX code. You get a verdict and the closest files. Icons are laid over each other; drag to pull them apart. Pictures are found even after they were resized, cropped or recoloured, and shown side by side.
 - **Click an image** for its exact copies, other sizes and styles, look-alikes, similar names, and the lines of code that mention it. `Enter` copies its path.
-- **Tidy up copies.** Open the duplicates and go through them with the keyboard: `Enter` keeps the suggested file, `S` leaves a set separate. Every line that has to change is shown before you decide. Then copy the text for your coding agent, and press **Check the code** when it is done. Whatever doesn't match yet is listed.
+- **Tidy up copies.** Open the duplicates and go through them with the keyboard: `Enter` keeps the suggested file, `S` leaves a set separate. **Pick the best** settles every likely set at once, and you can still change any of them. Every line that has to change is shown before you decide. Then copy the text for your coding agent, and press **Check the code** when it is done. Whatever doesn't match yet is listed.
 - **Check what nothing references.** Copy the list and ask your agent to look into each file before anything is deleted.
 
 Pigmento never changes your images or your code itself.

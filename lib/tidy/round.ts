@@ -1,9 +1,10 @@
 import { type CopySet, isUnfinished, statusOf } from "./status";
 
-export type Stop = "next" | "hand" | { hash: string };
+export type Stop = "next" | "best" | "hand" | { hash: string };
 export type Place = { view: "round" | "hand" | "end"; hash: string | null; picked: string | null };
 
 export const isOpen = (set: CopySet) => statusOf(set) === "open";
+export const isLikely = (set: CopySet) => isOpen(set) && !set.maybeOnPurpose;
 export const isMerged = ({ decision, gone }: CopySet) =>
   Boolean(decision?.keep) && (decision?.done === true || gone.length > 0);
 export const goneIn = (sets: CopySet[]) => sets.reduce((n, { gone }) => n + gone.length, 0);
@@ -31,8 +32,7 @@ export function placeFor(stop: Stop, sets: CopySet[]): Place {
 }
 
 export function firstOpen(sets: CopySet[]): CopySet | undefined {
-  const open = sets.filter(isOpen);
-  return open.find(({ maybeOnPurpose }) => !maybeOnPurpose) ?? open[0];
+  return sets.find(isLikely) ?? sets.find(isOpen);
 }
 
 export function placeAfter(set: CopySet, sets: CopySet[]): Place {

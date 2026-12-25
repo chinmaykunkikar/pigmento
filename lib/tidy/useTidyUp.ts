@@ -1,18 +1,20 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { type RefObject, useCallback, useMemo, useRef, useState } from "react";
+import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ApiError } from "@/lib/queries/client";
 import { qk } from "@/lib/queries/keys";
 import { useCheck, useChoose } from "@/lib/queries/tidy";
+import { plural } from "@/lib/search/wording";
 import { mergeBrief } from "./brief";
 import { foldInto, moveApart, prefersCalm } from "./motion";
-import { type Place, placeAfter, placeAt, placeFor, type Stop } from "./round";
-import { type Choice, type CopySet, choiceOf, isUnfinished, withChoice } from "./status";
+import { isLikely, type Place, placeAfter, placeAt, placeFor, type Stop } from "./round";
+import { type Choice, type CopySet, choiceOf, isUnfinished, statusOf, withChoice } from "./status";
 
 const NO_SERVER = "Pigmento is not answering. Start it again, then try once more.";
-const NOT_SAVED = "Pigmento is not answering, so your last choice was not saved. Start it again.";
+const NOT_SAVED =
+  "Pigmento is not answering, so what you just chose was not saved. Start it again.";
 const CHANGED =
   "Those files have changed since Pigmento read them, so your last choice was not saved. Check the code first.";
 const NO_COPY = "The browser didn’t allow copying. Select the text and copy it yourself.";
@@ -48,6 +50,7 @@ export function useTidyUp({ sourceId, label, sets, stop, cards, say, onLeave }: 
   const check = useCheck(sourceId);
   const [chosenPlace, setPlace] = useState<Place>(() => placeFor(stop, sets));
   const [history, setHistory] = useState<Decided[]>([]);
+  const [best, setBest] = useState<string[]>([]);
   const [handed, setHanded] = useState<string[]>(() => unfinishedIn(sets));
   const [copied, setCopied] = useState(false);
   const [checked, setChecked] = useState(false);
@@ -61,7 +64,7 @@ export function useTidyUp({ sourceId, label, sets, stop, cards, say, onLeave }: 
   const isHere = ({ hash, copies }: CopySet) => hash === chosenPlace.hash && copies.length > 1;
   let place = chosenPlace;
   if (place.view === "round" && !sets.some(isHere)) place = placeFor("next", sets);
-  if (place.view === "hand" && !sets.some(isUnfinished)) place = placeFor("hand", sets);
+  if (place.view === "hand" && !now().some(isUnfinished)) place = placeFor("hand", sets);
   const set = sets.find(({ hash }) => hash === place.hash) ?? null;
   const unfinished = useMemo(() => sets.filter(isUnfinished), [sets]);
   const brief = useMemo(
@@ -90,6 +93,7 @@ export function useTidyUp({ sourceId, label, sets, stop, cards, say, onLeave }: 
     change(set, keep === null ? "separate" : { keep });
     const decided = { hash: set.hash, before: choiceOf(set) };
     setHistory(set.gone.length > 0 ? [] : [...history, decided]);
+    setBest(best.filter((hash) => hash !== set.hash));
     say(keep === null ? "Left separate" : `${keep} stays`);
     const onwards = () => arrive(placeAfter(set, now()));
     if (!cards.current || prefersCalm()) return onwards();
@@ -112,6 +116,35 @@ export function useTidyUp({ sourceId, label, sets, stop, cards, say, onLeave }: 
     change(decided, last.before);
     setPlace(placeAt(withChoice(decided, last.before)));
   };
+
+  const pickBest = () => {
+    const rest = now().filter(isLikely);
+    if (rest.length === 0) return;
+    for (const likely of rest) {
+      const { copies, suggested } = likely;
+      change(likely, { keep: copies[suggested]?.path ?? "" });
+    }
+    setBest(rest.map(({ hash }) => hash));
+    setHistory([]);
+    say(`Best copy picked in ${plural(rest.length, "set")}`);
+    arrive(placeFor("hand", now()));
+  };
+
+  const pickedForYou = checked
+    ? []
+    : sets.filter((s) => best.includes(s.hash) && statusOf(s) === "waiting");
+
+  const takeBack = () => {
+    for (const picked of pickedForYou) change(picked, "open");
+    setBest([]);
+    say("Taken back");
+    arrive(placeFor("next", now()));
+  };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once, when the round is opened to pick for the user
+  useLayoutEffect(() => {
+    if (stop === "best") pickBest();
+  }, []);
 
   const readAgain = () => {
     if (check.isPending) return;
@@ -160,6 +193,9 @@ export function useTidyUp({ sourceId, label, sets, stop, cards, say, onLeave }: 
     finish,
     decide,
     undo,
+    pickBest,
+    pickedForYou: pickedForYou.length,
+    takeBack,
     readAgain,
     copy,
     settle,

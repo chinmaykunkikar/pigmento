@@ -8,8 +8,10 @@ import { listStock } from "@/lib/db/queries/stock";
 import type { Source } from "@/lib/db/schema";
 import { runIndexer } from "@/lib/indexer/run";
 import { mergeBrief, unusedBrief } from "@/lib/tidy/brief";
+import { isLikely } from "@/lib/tidy/round";
 import { listSets } from "@/lib/tidy/sets";
 import { type Choice, type CopySet, statusOf } from "@/lib/tidy/status";
+import { bestText } from "@/lib/tidy/wording";
 import { createTestDb, seedSource, type TestDb } from "./helpers/test-db";
 
 const config = ConfigSchema.parse({});
@@ -358,6 +360,24 @@ it("says which folder a line is in when the code is outside the project", async 
   expect(onlySet().changes.flat()).toEqual([
     { file: "../web/page.ts", line: 1, old: "../app/b/bell.svg", next: "../app/a/bell.svg" },
   ]);
+});
+
+it("offers to pick the best only in sets that are likely duplicates", async () => {
+  write({
+    "a/bell.svg": BELL,
+    "b/bell.svg": BELL,
+    "a/star.svg": STAR,
+    "b/star.svg": STAR,
+    "a/dot.svg": BELL.replace("0 0 9 9", "0 0 8 8"),
+    "a/dot-active.svg": BELL.replace("0 0 9 9", "0 0 8 8"),
+  });
+  await read();
+  const sets = () => listSets(test.db, source);
+  expect(sets()).toHaveLength(3);
+  expect(bestText(sets())).toBe("Pick the best in all 2");
+  const [first] = sets().filter(isLikely);
+  if (first) choose(first, "separate");
+  expect(bestText(sets())).toBe("Pick the best in the other 1");
 });
 
 describe("copies that are separate on purpose", () => {

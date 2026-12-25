@@ -122,6 +122,7 @@ export function TidyUp({ source, stocks, thumbs, sets, stop, onLeave }: Props) {
                 going={unfinished.reduce((n, other) => n + toDelete(other).length, 0)}
                 faceOf={faceOf}
                 onJump={tidying.goTo}
+                onPickBest={tidying.pickBest}
               />
             </>
           ) : null}

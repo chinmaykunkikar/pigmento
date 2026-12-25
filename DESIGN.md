@@ -50,6 +50,7 @@ Square corners. One-pixel `border` lines between regions. Chosen and focused thi
 A round over the whole page, one set at a time. The user decides, their agent changes the code, Pigmento reads it again.
 
 - One question per screen: "Which one stays?" The best guess is already chosen, so `Enter` is enough. The panel shows every line that will change, before the decision.
+- "Pick the best" settles all likely sets at once and goes to the hand-over, where one click takes it back. It never touches sets that may be separate on purpose.
 - Sets that are probably separate on purpose come last, ask "Separate on purpose?", and have nothing chosen.
 - Keeping one folds the others into it. Leaving them apart moves them apart. A key pressed during a move finishes the move and counts.
 - The hand-over has two steps, copy and check, and only the next one is ink. After a check, what doesn't match comes first.
