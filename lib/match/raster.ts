@@ -29,16 +29,19 @@ export function inkBox({ px, width, height }: Raster): Box | null {
   return { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
 }
 
-function edgeOffsets({ width, height }: Raster): number[] {
+function edgeOffsets({ width }: Raster, box: Box): number[] {
+  const at = (x: number, y: number) => ((box.y + y) * width + box.x + x) * 4;
   const out: number[] = [];
-  for (let x = 0; x < width; x++) out.push(x * 4, ((height - 1) * width + x) * 4);
-  for (let y = 0; y < height; y++) out.push(y * width * 4, (y * width + width - 1) * 4);
+  for (let x = 0; x < box.width; x++) out.push(at(x, 0), at(x, box.height - 1));
+  for (let y = 0; y < box.height; y++) out.push(at(0, y), at(box.width - 1, y));
   return out;
 }
 
 export function withoutBackground(raster: Raster): Raster | null {
+  const box = inkBox(raster);
+  if (!box) return null;
   const { px, width, height } = raster;
-  const edge = edgeOffsets(raster);
+  const edge = edgeOffsets(raster, box);
   const at = (i: number) => px[i] ?? 0;
   if (edge.filter((i) => at(i + 3) > 250).length < edge.length * 0.98) return null;
 
@@ -46,7 +49,7 @@ export function withoutBackground(raster: Raster): Raster | null {
     (c) => edge.map((i) => at(i + c)).sort((a, b) => a - b)[edge.length >> 1] ?? 0,
   );
   const fromPaper = (i: number) =>
-    Math.max(...paper.map((value, c) => Math.abs(at(i + c) - value)));
+    at(i + 3) === 0 ? 0 : Math.max(...paper.map((value, c) => Math.abs(at(i + c) - value)));
   if (edge.filter((i) => fromPaper(i) < 14).length < edge.length * 0.94) return null;
 
   let furthest = 40;

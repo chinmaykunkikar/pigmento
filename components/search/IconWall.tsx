@@ -1,6 +1,7 @@
 "use client";
 
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { Kind } from "@/lib/match/kind";
 import type { Item } from "@/lib/search/stock";
 import { usesText } from "@/lib/search/wording";
 import { tileColumns } from "@/lib/wall/layout";
@@ -10,6 +11,7 @@ import { Wall } from "@/lib/wall/wall";
 type Props = {
   wall: RefObject<Wall | null>;
   project: string;
+  kind: Kind;
   items: Item[];
   thumbs: Thumbs | undefined;
   keep: Set<Item> | null;
@@ -25,6 +27,7 @@ const LIT =
 export function IconWall({
   wall,
   project,
+  kind,
   items,
   thumbs,
   keep,
@@ -97,7 +100,7 @@ export function IconWall({
             id="wall"
             tabIndex={covered ? -1 : 0}
             role="application"
-            aria-label={`Every image in ${project}. Arrow keys move, Enter opens.`}
+            aria-label={`Every ${kind} in ${project}. Arrow keys move, Enter opens.`}
             onPointerMove={(e) => {
               if (e.pointerType !== "touch") wall.current?.point(e.clientX, e.clientY);
             }}
@@ -124,12 +127,14 @@ export function IconWall({
       >
         <canvas ref={glass} className="absolute top-0 left-0" />
       </div>
-      <HoverLine item={hovered} ready={thumbs !== undefined && items.length > 0} />
+      <HoverLine kind={kind} item={hovered} ready={thumbs !== undefined && items.length > 0} />
     </>
   );
 }
 
-function HoverLine({ item, ready }: { item: Item | null; ready: boolean }) {
+type HoverLineProps = { kind: Kind; item: Item | null; ready: boolean };
+
+function HoverLine({ kind, item, ready }: HoverLineProps) {
   return (
     <p className="absolute inset-x-0 bottom-0 hidden h-9 items-center gap-3 whitespace-nowrap border-t border-border bg-surface px-5 text-sm text-text-3 phone:flex">
       {item ? (
@@ -139,7 +144,9 @@ function HoverLine({ item, ready }: { item: Item | null; ready: boolean }) {
           <span className="ml-auto tabular-nums">{usesText(item.uses)}</span>
         </>
       ) : null}
-      {!item && ready ? "Point at an icon for its name, click it to see where it’s used" : null}
+      {!item && ready
+        ? `Point at ${kind === "icon" ? "an icon" : "a picture"} for its name, click it to see where it’s used`
+        : null}
     </p>
   );
 }

@@ -8,14 +8,23 @@ Pigmento answers one question: do we already have this icon? The whole app is on
 
 1. **Narrow down.** Every image in the project is on the left. Typing a name or giving a picture dims the rest and brings the matches forward.
 2. **Pick.** Choosing one shows its copies, other sizes and styles, look-alikes and similar names, and where the code uses it.
-3. **Compare.** The two pictures are printed on top of each other in two inks. What they share turns dark; what differs stays in colour.
+3. **Compare.** The two icons are printed on top of each other in two inks. What they share turns dark; what differs stays in colour.
 
 It has to be usable before it is clever. Anything that slows down finding or picking an icon goes, however nice it looks.
+
+## Icons and pictures
+
+An icon is one simple symbol. A picture is everything else: illustrations, photos, screenshots, banners and backgrounds. They are different questions, so they never mix.
+
+- Two tabs above the wall. Search, filters, counts and look-alikes stay inside the one that is open. Pasting an image opens the tab it belongs to.
+- Icons are compared by shape and laid over each other. Pictures are compared as whole images, so a resized, cropped or recoloured copy is still found, and shown side by side with their dimensions and file size.
+- Say "icon" on one tab and "picture" on the other. Say "image" only when it means both.
+- `lib/match/kind.ts` decides. File size alone can't: a one-shape icon is often saved at 512px, and a detailed drawing at 72px. It will be wrong at the edges, mostly for large logos, so a search always says how many matches the other tab has.
 
 ## Colour
 
 - White paper, soft warm greys and near-black ink. The colour on screen comes from the project's own icons.
-- `yours` (orange) and `theirs` (blue) appear only in the overlay and in the dots that label it.
+- `yours` (orange) and `theirs` (blue) appear only in the icon overlay and in the dots that label it.
 - `accent` is ink. Use it for the chosen tile, the main button, a filter that is on, and focus.
 - The certain verdicts ("already has it", "very like it") sit on ink. The unsure ones ("may have it") sit on `sunken-2`. "No clear match" has no band.
 - `ok`, `warn` and `danger` are for indexing, the plan and errors. Pair them with words, never colour alone.

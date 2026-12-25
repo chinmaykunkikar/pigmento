@@ -1,5 +1,5 @@
 const GENERIC = new Set(
-  "icon svg outline solid dark light small big large the and new logo alt with simple duotone fill line status black white color".split(
+  "icon svg outline solid dark light small big large the and new logo alt with simple duotone fill line status black white color bg img".split(
     " ",
   ),
 );

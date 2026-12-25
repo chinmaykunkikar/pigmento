@@ -1,4 +1,5 @@
 import type { StockImage } from "@/lib/db/queries/stock";
+import type { Kind } from "@/lib/match/kind";
 import {
   coreParts,
   fileNameIn,
@@ -27,6 +28,8 @@ export type Stock = {
   repeated: Item[];
   unused: Item[];
 };
+
+export type Stocks = Record<Kind, Stock>;
 
 export type Meaning = [words: string[], tags: string[]];
 
@@ -79,6 +82,13 @@ export function buildStock(images: StockImage[]): Stock {
     copies,
     repeated: items.filter((i) => (copies.get(i.hash)?.length ?? 0) > 1),
     unused: items.filter((i) => i.uses === 0),
+  };
+}
+
+export function buildStocks(images: StockImage[]): Stocks {
+  return {
+    icon: buildStock(images.filter((i) => i.kind === "icon")),
+    picture: buildStock(images.filter((i) => i.kind === "picture")),
   };
 }
 

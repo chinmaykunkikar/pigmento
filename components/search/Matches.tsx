@@ -2,9 +2,11 @@
 
 import { Component, createRef, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import type { Kind } from "@/lib/match/kind";
 import type { Item } from "@/lib/search/stock";
 import type { Scene } from "@/lib/search/useSearch";
 import type { Group, View } from "@/lib/search/views";
+import { plural } from "@/lib/search/wording";
 import { flyTiles, type Spot, type Spots, tileSpots } from "./flight";
 import { ItemThumb, Thumb } from "./Thumb";
 import { Tile } from "./Tile";
@@ -19,6 +21,7 @@ type Props = {
   onOpen: (item: Item) => void;
   onHome: () => void;
   onBack: () => void;
+  onShowKind: (kind: Kind) => void;
 };
 
 export class Matches extends Component<Props> {
@@ -53,8 +56,8 @@ export class Matches extends Component<Props> {
   }
 
   render() {
-    const { scene, leaving, onChoose, onOpen } = this.props;
-    const { laid, chosen, view } = scene;
+    const { scene, leaving, onChoose, onOpen, onShowKind } = this.props;
+    const { laid, chosen } = scene;
     const groups = laid.groups ?? [];
     return (
       <section
@@ -67,7 +70,7 @@ export class Matches extends Component<Props> {
         )}
       >
         <About {...this.props} />
-        {groups.length === 0 ? <Nothing view={view} /> : null}
+        {groups.length === 0 ? <Nothing scene={scene} onShowKind={onShowKind} /> : null}
         {groups.map((group) => (
           <Section key={group.title} group={group}>
             {group.items.map((item) => (
@@ -166,9 +169,30 @@ export function Key({ children }: { children: ReactNode }) {
   );
 }
 
-function Nothing({ view }: { view: View }) {
-  let text = "No copies, look-alikes or similar names. This one stands alone.";
-  if (view.type === "search") text = "Paste a picture to search by shape instead.";
-  if (view.type === "pick" && !view.near) text = "No copies or similar names.";
-  return <p className="max-w-[46ch] pt-1 pb-5 text-lg text-pretty">{text}</p>;
+type NothingProps = { scene: Scene; onShowKind: (kind: Kind) => void };
+
+function Nothing({ scene: { kind, view, laid }, onShowKind }: NothingProps) {
+  const other = kind === "icon" ? "picture" : "icon";
+  const elsewhere = laid.found?.[other] ?? 0;
+  return (
+    <div className="max-w-[46ch] pt-1 pb-5 text-lg text-pretty">
+      {nothingText(view)}
+      {elsewhere > 0 ? (
+        <button
+          type="button"
+          onClick={() => onShowKind(other)}
+          className="mt-3 block cursor-pointer font-bold underline decoration-2 underline-offset-4"
+        >
+          Show {plural(elsewhere, other)} with this name
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function nothingText(view: View): string {
+  if (view.type === "search") return "Paste a picture to search by what it looks like instead.";
+  if (view.type === "check") return "Nothing in the project looks like this.";
+  if (view.type === "pick" && !view.near) return "No copies or similar names.";
+  return "No copies, look-alikes or similar names. This one stands alone.";
 }

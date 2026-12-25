@@ -37,10 +37,10 @@ The index is kept in `~/.pigmento`. Pigmento doesn't write anything into your pr
 
 ## In the app
 
-One page. Every image in the project is on the left.
+One page. Every image in the project is on the left, in two tabs: **Icons**, and **Pictures** for illustrations, photos, screenshots and backgrounds.
 
 - **Type a name.** It also finds other words for the same thing: "bin" finds `trash.svg`.
-- **Give it a picture.** Paste or drop an icon, a screenshot, or SVG or JSX code. You get a verdict, the closest files, and the two drawings laid over each other. Drag to pull them apart.
+- **Give it a picture.** Paste or drop an icon, a screenshot, or SVG or JSX code. You get a verdict and the closest files. Icons are laid over each other; drag to pull them apart. Pictures are found even after they were resized, cropped or recoloured, and shown side by side.
 - **Click an image** for its exact copies, other sizes and styles, look-alikes, similar names, and the lines of code that mention it. `Enter` copies its path.
 - **See the leftovers.** Two buttons show the images saved more than once and the ones no code mentions.
 - **Plan a cleanup.** Collect copies to merge and images to review, then copy the plan as a prompt, JSON, CSV or YAML. Pigmento never changes your images itself.

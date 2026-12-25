@@ -31,5 +31,5 @@ export default function Page() {
       </div>
     );
   }
-  return <SearchScreen key={source.id} source={source} stock={stock.data} />;
+  return <SearchScreen key={source.id} source={source} stocks={stock.data} />;
 }

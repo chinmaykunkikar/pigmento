@@ -168,7 +168,7 @@ function refs(n: number): string {
 function headline(verdict: VerdictKind, project: string): string {
   if (verdict === "same") return `${project} already has it`;
   if (verdict === "near") return `${project} has one very like it`;
-  if (verdict === "none") return `No clear match in ${project}. Nearest shapes:`;
+  if (verdict === "none") return `No clear match in ${project}. Closest files:`;
   return `${project} may have it`;
 }
 
