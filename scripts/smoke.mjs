@@ -15,6 +15,8 @@ mkdirSync(join(project, "icons"), { recursive: true });
 for (const name of ["house.svg", "bolt.svg"]) {
   copyFileSync(join(root, "tests/fixtures/svg", name), join(project, "icons", name));
 }
+mkdirSync(join(project, "icons/old"));
+copyFileSync(join(project, "icons/house.svg"), join(project, "icons/old/house.svg"));
 writeFileSync(join(project, "app.ts"), 'import "./icons/house.svg";\n');
 
 const tarball = packed.endsWith(".tgz")
@@ -60,9 +62,22 @@ try {
   const { data: images } = await (await get("/api/stock?sourceId=1")).json();
   assert.deepEqual(
     images.map((i) => i.path),
-    ["icons/bolt.svg", "icons/house.svg"],
+    ["icons/bolt.svg", "icons/house.svg", "icons/old/house.svg"],
   );
   assert.ok((await (await get("/api/stock/thumbs?sourceId=1")).arrayBuffer()).byteLength > 100);
+  const { data: sets } = await (await get("/api/tidy?sourceId=1")).json();
+  const saved = await fetch(`http://127.0.0.1:${PORT}/api/tidy`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      sourceId: 1,
+      hash: sets[0].hash,
+      choice: { keep: "icons/house.svg" },
+    }),
+  });
+  assert.equal(saved.status, 200);
+  const plan = execFileSync(process.execPath, [cli, "plan"], { cwd: project, env });
+  assert.match(plan.toString(), /Delete:\n- `icons\/old\/house\.svg`/);
 } finally {
   page.kill();
 }

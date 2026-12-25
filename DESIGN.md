@@ -27,23 +27,34 @@ An icon is one simple symbol. A picture is everything else: illustrations, photo
 - `yours` (orange) and `theirs` (blue) appear only in the icon overlay and in the dots that label it.
 - `accent` is ink. Use it for the chosen tile, the main button, a filter that is on, and focus.
 - The certain verdicts ("already has it", "very like it") sit on ink. The unsure ones ("may have it") sit on `sunken-2`. "No clear match" has no band.
-- `ok`, `warn` and `danger` are for indexing, the plan and errors. Pair them with words, never colour alone.
+- `ok`, `warn` and `danger` are for indexing, merges and errors. Pair them with words, never colour alone.
 - White or very light icons are shown on an ink square, on the wall, on tiles and in the panel.
 - Light mode only for now.
 
 ## Type
 
-Familjen Grotesk for everything, 500 by default and 700 for headings, counts and buttons. System monospace for paths and line numbers. Sizes run from `text-2xs` (12px) to `text-hero` (72px); body is 15px. `text-hero` is only for the question itself.
+Familjen Grotesk for everything, 500 by default and 700 for headings, counts and buttons. System monospace for paths and line numbers. Sizes run from `text-2xs` (12px) to `text-hero` (72px); body is 15px. `text-hero` is only for the question itself, and `text-count` only for the number at the end of tidying up.
 
 ## Shape and depth
 
-Square corners. One-pixel `border` lines between regions. Chosen and focused things get a two-pixel ink edge inside their box, so nothing moves. Only the plan drawer, menus and dialogs cast a shadow.
+Square corners. One-pixel `border` lines between regions. Chosen and focused things get a two-pixel ink edge inside their box, so nothing moves. Only menus and dialogs cast a shadow.
 
 ## The wall
 
 - One canvas draws every image, so 10,000 stay smooth. Order comes from the index: coloured icons by hue, then the rest by shape, so neighbours look alike.
 - Pointing at an icon enlarges it where it is. Neighbours move aside by less than half a cell, so the icon under the pointer never changes. The name, folder and number of uses appear on the line below, never over the icons.
 - Up to 160 matches open as tiles that fly from their place on the wall. More than that stay lit on the wall.
+
+## Tidying up copies
+
+A round over the whole page, one set at a time. The user decides, their agent changes the code, Pigmento reads it again.
+
+- One question per screen: "Which one stays?" The best guess is already chosen, so `Enter` is enough. The panel shows every line that will change, before the decision.
+- Sets that are probably separate on purpose come last, ask "Separate on purpose?", and have nothing chosen.
+- Keeping one folds the others into it. Leaving them apart moves them apart. A key pressed during a move finishes the move and counts.
+- The hand-over has two steps, copy and check, and only the next one is ink. After a check, what doesn't match comes first.
+- The ending closes the gaps on the wall and counts what is gone. The count comes from reading the code again, never from what was planned.
+- No points, streaks or praise. The smaller wall is the reward.
 
 ## Motion
 
@@ -61,6 +72,7 @@ Plain and short. Say what was found and what to do next: "n8n may have it. This 
 | Arrows | Move between icons or tiles |
 | `Enter` | Opens an icon on the wall, copies the path of a chosen one |
 | `Esc` | Goes back one step |
+| `S`, `⌫` | While tidying up: leaves a set separate, takes the last choice back |
 | `⌘V` | Checks the picture or SVG code on the clipboard |
 
 Text meets WCAG AA (4.5:1). Every control has a visible focus edge and a name. Results are announced through a status line.

@@ -68,6 +68,12 @@
   --text-hero-sm: 60px;
   --text-hero-sm--line-height: 0.9;
   --text-hero-sm--letter-spacing: -0.04em;
+  --text-hero-xs: 44px;
+  --text-hero-xs--line-height: 0.95;
+  --text-hero-xs--letter-spacing: -0.04em;
+  --text-count: 104px;
+  --text-count--line-height: 0.88;
+  --text-count--letter-spacing: -0.05em;
 
   --radius-xs: 0;
   --radius-sm: 0;

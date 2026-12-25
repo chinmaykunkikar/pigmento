@@ -16,6 +16,9 @@ import { realpathOrSelf } from "@/lib/mcp/repo";
 import { runMcpServer } from "@/lib/mcp/server";
 import { doIndex, resolveRepoSource } from "@/lib/mcp/source";
 import { forgetProject, openProject } from "@/lib/projects";
+import { mergeBrief } from "@/lib/tidy/brief";
+import { listSets } from "@/lib/tidy/sets";
+import { isUnfinished } from "@/lib/tidy/status";
 import { version } from "@/lib/version";
 import { openPage } from "./open";
 
@@ -127,6 +130,17 @@ program
     }
     out(headline(found.verdict, source.label));
     for (const m of found.matches) out(row(m));
+  });
+
+program
+  .command("plan")
+  .description("Print the merges you chose on the page, as text for your coding agent")
+  .action(async () => {
+    const { db, source, config, coldStarted } = await resolveRepoSource();
+    if (!coldStarted) await doIndex(db, source.root, config);
+    const sets = listSets(db, source).filter(isUnfinished);
+    if (sets.length > 0) out(mergeBrief(source.label, sets));
+    else err(`no merges are waiting in ${source.label}. choose them on the page: run \`pigmento\``);
   });
 
 program

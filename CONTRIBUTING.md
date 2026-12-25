@@ -36,7 +36,7 @@ lib/
   indexer/          Scan, hash, draw, arrange, usage
   match/            Signature, find
   mcp/              MCP server for coding agents
-  plan/             Schema, build, prompt, export
+  tidy/             Sets of copies, line changes, text for the agent
   queries/          TanStack Query key factory + hooks
   store.ts          Zustand UI-only state
 scripts/pigmento.ts CLI entry (commander)

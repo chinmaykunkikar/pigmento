@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ConfigSchema } from "@/lib/config/schema";
 import { countAssets } from "@/lib/db/queries/assets";
 import { listSources } from "@/lib/db/queries/sources";
-import { doIndex } from "@/lib/mcp/source";
-import { createTestDb, type TestDb } from "./helpers/test-db";
+import { closestProject, doIndex } from "@/lib/mcp/source";
+import { createTestDb, seedSource, type TestDb } from "./helpers/test-db";
 
 describe("mcp cold start — doIndex", () => {
   let t: TestDb;
@@ -35,4 +35,13 @@ describe("mcp cold start — doIndex", () => {
     expect(src.lastIndexedAt).not.toBeNull();
     expect(countAssets(t.db, src.id)).toBe(1);
   });
+});
+
+it("answers for the closest project inside the repo, or else for the repo", () => {
+  const t = createTestDb();
+  for (const root of ["/work", "/work/mono/packages/web"]) seedSource(t.db, root);
+  const from = (cwd: string) => closestProject(t.db, cwd, "/work/mono");
+  expect(from("/work/mono/packages/web/src")).toBe("/work/mono/packages/web");
+  expect(from("/work/mono/packages/website")).toBe("/work/mono");
+  t.cleanup();
 });

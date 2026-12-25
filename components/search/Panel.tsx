@@ -2,13 +2,14 @@
 
 import { useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
-import type { Source } from "@/lib/db/schema";
 import { previewUrl } from "@/lib/search/preview";
 import type { SAMPLES } from "@/lib/search/samples";
 import type { Item, Stock } from "@/lib/search/stock";
 import type { Scene } from "@/lib/search/useSearch";
 import { copiesOf } from "@/lib/search/views";
 import { matchHeadline, pickHeadline } from "@/lib/search/wording";
+import type { Stop } from "@/lib/tidy/round";
+import type { CopySet } from "@/lib/tidy/status";
 import { Band } from "./Band";
 import { FileCard } from "./FileCard";
 import type { Spot } from "./flight";
@@ -21,7 +22,8 @@ import { ItemThumb, Thumb } from "./Thumb";
 export type PanelProps = {
   scene: Scene;
   stock: Stock;
-  source: Source;
+  sets: CopySet[] | undefined;
+  label: string;
   project: string;
   problem: string | null;
   checking: boolean;
@@ -29,12 +31,14 @@ export type PanelProps = {
   origin: (id: number) => Spot | null;
   onCopy: () => void;
   onOpen: (item: Item) => void;
+  onTidy: (stop: Stop) => void;
+  say: (text: string) => void;
   onChooseFile: () => void;
   onSample: (sample: (typeof SAMPLES)[number]) => void;
 };
 
 export function Panel(props: PanelProps) {
-  const { scene, stock, onOpen } = props;
+  const { scene, stock, sets, label, onOpen, onTidy, say } = props;
   const { view, chosen } = scene;
   if (view.type === "filter") {
     return (
@@ -43,7 +47,11 @@ export function Panel(props: PanelProps) {
         filter={view.key}
         kind={scene.kind}
         stock={stock}
+        sets={sets}
+        label={label}
         onOpen={onOpen}
+        onTidy={onTidy}
+        say={say}
       />
     );
   }

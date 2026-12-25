@@ -4,9 +4,11 @@ const FULL_SIDE = 96;
 const SMALL_SIDE = 64;
 const MANY_IMAGES = 4000;
 
+export type Pen = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
 export type Thumbs = {
   blobs: Map<number, Blob>;
-  stamp: (pen: CanvasRenderingContext2D, id: number, x: number, y: number, size: number) => void;
+  stamp: (pen: Pen, id: number, x: number, y: number, size: number) => void;
 };
 
 function unpack(pack: ArrayBuffer): Map<number, Blob> {

@@ -8,7 +8,8 @@ import type { Stock } from "@/lib/search/stock";
 import type { Scene } from "@/lib/search/useSearch";
 import { FILTER_LABELS, type FilterKey, filtered } from "@/lib/search/views";
 import { plural } from "@/lib/search/wording";
-import { useExplorerStore } from "@/lib/store";
+import type { Stop } from "@/lib/tidy/round";
+import { type CopySet, isUnfinished } from "@/lib/tidy/status";
 import { Search } from "../icons";
 import { ProjectMenu } from "./ProjectMenu";
 
@@ -18,6 +19,8 @@ type Props = {
   stock: Stock;
   images: number;
   scene: Scene;
+  sets: CopySet[] | undefined;
+  onTidy: (stop: Stop) => void;
   onType: (text: string) => void;
   onFilter: (key: FilterKey) => void;
 };
@@ -34,19 +37,18 @@ function placeholderFor(kind: Kind, on: FilterKey | undefined): string {
   return kind === "icon" ? "Type a name or paste an icon" : "Type a name or paste a picture";
 }
 
-export function Bar({ field, source, stock, images, scene, onType, onFilter }: Props) {
+export function Bar(props: Props) {
+  const { field, source, stock, images, scene, sets, onTidy, onType, onFilter } = props;
   const { view, laid } = scene;
   const total = stock.items.length;
-  const plan = useExplorerStore((s) => s.draftPlan);
-  const openPlan = useExplorerStore((s) => s.setPlanDrawerOpen);
-  const planned = plan?.sourceId === source.id ? plan.actions.length : 0;
+  const waiting = sets?.filter(isUnfinished).length ?? 0;
   let on: FilterKey | undefined;
   if (view.type === "filter") on = view.key;
   if (view.type === "search") on = view.within;
 
   return (
     <header className="flex flex-wrap border-b border-border bg-surface wide:flex-nowrap wide:items-stretch">
-      <ProjectMenu source={source} summary={plural(images, "image")} planned={planned} />
+      <ProjectMenu source={source} summary={plural(images, "image")} sets={sets} onTidy={onTidy} />
       <search className="contents">
         <form
           onSubmit={(e) => e.preventDefault()}
@@ -99,15 +101,10 @@ export function Bar({ field, source, stock, images, scene, onType, onFilter }: P
             </button>
           );
         })}
-        {planned > 0 ? (
-          <button
-            type="button"
-            data-plan-trigger
-            onClick={() => openPlan(true)}
-            className={cn(CHIP, "hidden phone:block")}
-          >
-            <b className="block text-lg leading-tight font-bold tabular-nums">{planned}</b>
-            planned
+        {waiting > 0 ? (
+          <button type="button" onClick={() => onTidy("hand")} className={CHIP}>
+            <b className="block text-lg leading-tight font-bold tabular-nums">{waiting}</b>
+            to merge
           </button>
         ) : null}
       </fieldset>

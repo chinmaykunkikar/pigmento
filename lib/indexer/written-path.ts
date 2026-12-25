@@ -87,7 +87,7 @@ function isWhole({ line, index }: Mention, start: number): boolean {
   return LINK.test(before) || (NEXT_IN_LIST.test(before) && ROOTED.test(line.slice(start, index)));
 }
 
-function pathStart({ line, index }: Mention): number {
+export function pathStart({ line, index }: Pick<Mention, "line" | "index">): number {
   let start = index;
   let groups = 0;
   while (start > 0) {

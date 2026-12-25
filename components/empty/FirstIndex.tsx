@@ -9,7 +9,7 @@ export function FirstIndex({ source }: { source: Source }) {
   return (
     <>
       <header className="flex h-16 border-b border-border">
-        <ProjectMenu source={source} summary="Not read yet" planned={0} />
+        <ProjectMenu source={source} summary="Not read yet" sets={undefined} onTidy={() => {}} />
       </header>
       <div className="m-auto max-w-120 p-8">
         <h1 className="text-3xl font-bold text-balance">

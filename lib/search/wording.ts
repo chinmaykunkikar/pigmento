@@ -101,7 +101,7 @@ export function problemText(problem: string, project: string): string {
 
 type Uses = Pick<Item, "uses" | "maybe">;
 
-const COUNTED = 50;
+export const COUNTED = 50;
 
 export function usesText({ uses, maybe }: Uses): string {
   if (uses > 0) return plural(uses, "use");

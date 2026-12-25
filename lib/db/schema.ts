@@ -87,6 +87,28 @@ export const usages = sqliteTable(
   (t) => [index("usages_asset_idx").on(t.assetId), index("usages_source_idx").on(t.sourceId)],
 );
 
+export type CodeLine = { file: string; line: number; text: string };
+
+export const decisions = sqliteTable(
+  "decisions",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    sourceId: integer("source_id")
+      .notNull()
+      .references(() => sources.id, { onDelete: "cascade" }),
+    hash: text("hash").notNull(),
+    keep: text("keep"),
+    copies: text("copies", { mode: "json" }).$type<string[]>().notNull(),
+    leftover: text("leftover", { mode: "json" })
+      .$type<(CodeLine & { sure: boolean })[]>()
+      .notNull()
+      .default([]),
+    done: integer("done", { mode: "boolean" }).notNull().default(false),
+    decidedAt: text("decided_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (t) => [uniqueIndex("decisions_source_hash_uq").on(t.sourceId, t.hash)],
+);
+
 export const indexRuns = sqliteTable(
   "index_runs",
   {
@@ -131,5 +153,6 @@ export type NewAsset = typeof assets.$inferInsert;
 export type NewPicture = typeof pictures.$inferInsert;
 export type Usage = typeof usages.$inferSelect;
 export type NewUsage = typeof usages.$inferInsert;
+export type Decision = typeof decisions.$inferSelect;
 export type IndexRun = typeof indexRuns.$inferSelect;
 export type NewIndexRun = typeof indexRuns.$inferInsert;

@@ -1,6 +1,6 @@
 "use client";
 
-import { type QueryClient, useQuery } from "@tanstack/react-query";
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { StockImage, UsageRow } from "@/lib/db/queries/stock";
 import type { Near } from "@/lib/match/find";
 import type { Meaning } from "@/lib/search/stock";
@@ -15,6 +15,11 @@ export function useStock(sourceId: number) {
     queryFn: async () => buildStocks(await apiGet<StockImage[]>(`/api/stock?sourceId=${sourceId}`)),
     structuralSharing: false,
   });
+}
+
+export function useRefreshStock(sourceId: number) {
+  const client = useQueryClient();
+  return () => void client.invalidateQueries({ queryKey: qk.stock(sourceId), exact: true });
 }
 
 export function useThumbs(sourceId: number) {

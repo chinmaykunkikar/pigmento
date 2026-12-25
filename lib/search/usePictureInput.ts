@@ -6,15 +6,16 @@ import { filePicture, type GivenPicture, pictureFrom } from "./picture";
 const ACCEPT = ".svg,.png,.jpg,.jpeg,.webp,.gif,image/*";
 
 function inDialog(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest("[role=dialog],[data-plan-drawer]") !== null;
+  return target instanceof Element && target.closest("[role=dialog]") !== null;
 }
 
-export function usePictureInput(give: (picture: GivenPicture) => void) {
+export function usePictureInput(listening: boolean, give: (picture: GivenPicture) => void) {
   const [over, setOver] = useState(false);
   const latest = useRef(give);
   latest.current = give;
 
   useEffect(() => {
+    if (!listening) return;
     let depth = 0;
     const take = async (data: DataTransfer | null) => {
       const picture = data && (await pictureFrom(data));
@@ -59,7 +60,7 @@ export function usePictureInput(give: (picture: GivenPicture) => void) {
       window.removeEventListener("drop", drop);
       window.removeEventListener("paste", paste);
     };
-  }, []);
+  }, [listening]);
 
   const chooseFile = useCallback(() => {
     const input = document.createElement("input");

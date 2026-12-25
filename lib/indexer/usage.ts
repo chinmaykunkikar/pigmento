@@ -2,10 +2,9 @@ import { readFile } from "node:fs/promises";
 import { extname, posix } from "node:path";
 import fg from "fast-glob";
 import pLimit from "p-limit";
-import type { Asset } from "../db/schema";
 import { classifyLine, initialBlockState, syntaxFor } from "./comment-detect";
 import { forwardSlashes, relativePath } from "./paths";
-import { createPinner } from "./pin";
+import { createPinner, type ImageFile } from "./pin";
 import { createReferenceMatcher } from "./reference-match";
 
 const CODE_GLOB =
@@ -27,7 +26,7 @@ type ScanOpts = {
   sourceId: number;
   codeRoots: string[];
   ignore: string[];
-  assets: Asset[];
+  assets: ImageFile[];
 };
 
 export async function scanUsages(opts: ScanOpts): Promise<UsageHit[]> {

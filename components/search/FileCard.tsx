@@ -7,20 +7,30 @@ import { useUsages } from "@/lib/queries/stock";
 import type { Item } from "@/lib/search/stock";
 import { copiesOf } from "@/lib/search/views";
 import { maybeText, plural } from "@/lib/search/wording";
+import { type Status, statusOf } from "@/lib/tidy/status";
 import { formatBytes } from "@/lib/time";
+import { TextLink } from "../tidy/parts";
 import { Key } from "./Matches";
 import type { PanelProps } from "./Panel";
-import { PlanButton } from "./PlanButton";
 
 const SHOWN = 8;
+const WAITING = { note: "Waiting for your agent. ", link: "Change it" };
+const OPEN = { note: "", link: "Choose which copy stays" };
+const TIDY_TEXT: Record<Status, { note: string; link: string }> = {
+  open: OPEN,
+  done: OPEN,
+  waiting: WAITING,
+  left: WAITING,
+  separate: { note: "Separate on purpose. ", link: "Change it" },
+};
 
-type Props = Pick<PanelProps, "stock" | "source" | "copied" | "onCopy" | "onOpen"> & {
+type Props = Pick<PanelProps, "stock" | "sets" | "copied" | "onCopy" | "onOpen" | "onTidy"> & {
   item: Item;
   opened: boolean;
 };
 
-export function FileCard({ item, opened, stock, source, copied, onCopy, onOpen }: Props) {
-  const copies = [item, ...copiesOf(item, stock)];
+export function FileCard({ item, opened, stock, sets, copied, onCopy, onOpen, onTidy }: Props) {
+  const set = copiesOf(item, stock).length > 0 && sets?.find(({ hash }) => hash === item.hash);
   return (
     <>
       <div className="px-5 pt-3.5 phone:px-6 phone:pt-4.5">
@@ -68,7 +78,14 @@ export function FileCard({ item, opened, stock, source, copied, onCopy, onOpen }
       </div>
       <div className="flex flex-col items-start gap-3 px-5 pt-1 pb-5 phone:px-6 phone:pb-6">
         <Uses item={item} />
-        <PlanButton copies={copies} item={item} sourceId={source.id} sourceLabel={source.label} />
+        {set ? (
+          <p className="text-sm text-text-3">
+            {TIDY_TEXT[statusOf(set)].note}
+            <TextLink onClick={() => onTidy({ hash: set.hash })}>
+              {TIDY_TEXT[statusOf(set)].link}
+            </TextLink>
+          </p>
+        ) : null}
       </div>
     </>
   );

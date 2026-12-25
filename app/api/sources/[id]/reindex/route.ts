@@ -8,7 +8,7 @@ import { RunActiveError } from "@/lib/indexer/run-registry";
 
 const Params = z.object({ id: z.coerce.number().int().positive() });
 
-const Body = z.object({ full: z.boolean().optional() }).default({});
+const Body = z.object({ full: z.boolean().optional(), wait: z.boolean().optional() }).default({});
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const parsedParams = Params.safeParse(await ctx.params);
@@ -24,9 +24,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const config = await loadConfig(source.root);
   try {
     const { promise } = startIndexerRun({ db, source, config, full: body.data.full ?? false });
-    promise.catch(() => {});
+    if (body.data.wait) await promise;
+    else promise.catch(() => {});
   } catch (err) {
     if (err instanceof RunActiveError) return fail(err.message, 409);
+    if (body.data.wait) return fail(err instanceof Error ? err.message : String(err), 500);
     throw err;
   }
   return ok(source, undefined, 202);

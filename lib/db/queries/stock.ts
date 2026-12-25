@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Kind } from "@/lib/match/kind";
 import type { Db } from "../client";
 import { assets, pictures, usages } from "../schema";
+import { listDecisions } from "./decisions";
 
 export type StockImage = {
   id: number;
@@ -16,6 +17,7 @@ export type StockImage = {
   kind: Kind;
   across: number;
   down: number;
+  apart: boolean;
 };
 
 export type UsageRow = { path: string; line: number; sure: boolean };
@@ -36,6 +38,11 @@ export function listStock(db: Db, sourceId: number): StockImage[] {
     .where(and(eq(usages.sourceId, sourceId), eq(usages.commented, false)))
     .groupBy(usages.assetId)
     .as("used");
+  const apart = new Map(
+    listDecisions(db, sourceId)
+      .filter(({ keep }) => keep === null)
+      .map(({ hash, copies }) => [hash, copies]),
+  );
   return db
     .select({
       id: assets.id,
@@ -56,7 +63,8 @@ export function listStock(db: Db, sourceId: number): StockImage[] {
     .leftJoin(used, eq(used.assetId, assets.id))
     .where(eq(assets.sourceId, sourceId))
     .orderBy(asc(assets.relPath))
-    .all();
+    .all()
+    .map((image) => ({ ...image, apart: apart.get(image.hash)?.includes(image.path) ?? false }));
 }
 
 export function listThumbs(db: Db, sourceId: number): { id: number; thumb: Buffer }[] {
@@ -97,5 +105,34 @@ export function listUsages(db: Db, assetId: number): UsageRow[] {
     .from(usages)
     .where(and(eq(usages.assetId, assetId), eq(usages.commented, false)))
     .orderBy(desc(usages.sure), aside, asc(path), asc(usages.line))
+    .all();
+}
+
+export function listCopyUsages(db: Db, sourceId: number) {
+  const repeated = db
+    .select({ hash: assets.contentHash })
+    .from(assets)
+    .where(eq(assets.sourceId, sourceId))
+    .groupBy(assets.contentHash)
+    .having(sql`COUNT(*) > 1`);
+  return db
+    .selectDistinct({
+      assetId: usages.assetId,
+      codeFile: usages.absPath,
+      file: usages.relPath,
+      line: usages.line,
+      snippet: usages.snippet,
+      sure: usages.sure,
+    })
+    .from(usages)
+    .innerJoin(assets, eq(assets.id, usages.assetId))
+    .where(
+      and(
+        eq(usages.sourceId, sourceId),
+        eq(usages.commented, false),
+        inArray(assets.contentHash, repeated),
+      ),
+    )
+    .orderBy(asc(usages.relPath), asc(usages.line))
     .all();
 }
