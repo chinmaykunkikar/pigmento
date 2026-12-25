@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const ConfigSchema = z.object({
-  codeRoots: z.array(z.string()).default(["./src", "./app", "./pages", "./layouts"]),
+  codeRoots: z.array(z.string()).default([]),
   extensions: z.array(z.string()).default(["svg", "png", "jpg", "jpeg", "webp", "gif"]),
   ignore: z
     .array(z.string())

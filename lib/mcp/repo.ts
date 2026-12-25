@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 export function realpathOrSelf(p: string): string {
   try {
-    return realpathSync(p);
+    return realpathSync.native(p);
   } catch {
     return p;
   }
@@ -18,6 +18,7 @@ export function repoRootOf(cwd: string): string {
     const top = execFileSync("git", ["rev-parse", "--show-toplevel"], {
       cwd,
       encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
     }).trim();
     if (top) return realpathOrSelf(top);
   } catch {

@@ -4,7 +4,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { type ReactNode, useState } from "react";
 import type { Source } from "@/lib/db/schema";
 import { useReindex } from "@/lib/queries/reindex";
-import { useSources } from "@/lib/queries/sources";
+import { useRemoveSource, useSources } from "@/lib/queries/sources";
 import { useExplorerStore } from "@/lib/store";
 import { relativeTime } from "@/lib/time";
 import { AddSourceDialog } from "../empty/AddSourceDialog";
@@ -18,15 +18,23 @@ const ITEM =
 export function ProjectMenu({ source, summary, planned }: Props) {
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const sources = useSources().data ?? [];
   const select = useExplorerStore((s) => s.setSelectedSource);
   const openPlan = useExplorerStore((s) => s.setPlanDrawerOpen);
   const reindex = useReindex(source.id);
+  const remove = useRemoveSource(source.id);
   const indexed = source.lastIndexedAt ? relativeTime(source.lastIndexedAt) : "";
 
   return (
     <>
-      <DropdownMenu.Root open={open} onOpenChange={setOpen}>
+      <DropdownMenu.Root
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          setRemoving(false);
+        }}
+      >
         <DropdownMenu.Trigger
           title={source.root}
           className="group order-1 flex h-14 min-w-0 flex-1 cursor-pointer items-center gap-2 pr-2 pl-5 text-left leading-tight hover:bg-sunken wide:h-auto wide:max-w-60 wide:flex-none wide:pr-4"
@@ -76,6 +84,16 @@ export function ProjectMenu({ source, summary, planned }: Props) {
               note={planned > 0 ? String(planned) : "Empty"}
               onSelect={() => openPlan(true)}
             />
+            <Action
+              label={removing ? "Yes, remove it" : `Remove ${source.label}…`}
+              note={remove.error?.message ?? (removing ? "Your files stay" : "")}
+              disabled={remove.isPending}
+              onSelect={(e) => {
+                e.preventDefault();
+                if (removing) remove.mutate(undefined, { onSuccess: () => setOpen(false) });
+                else setRemoving(true);
+              }}
+            />
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
@@ -94,8 +112,8 @@ type ActionProps = {
 function Action({ label, note, disabled, onSelect }: ActionProps) {
   return (
     <DropdownMenu.Item disabled={disabled} onSelect={onSelect} className={ITEM}>
-      {label}
-      <span className="ml-auto text-xs text-text-3 tabular-nums">{note}</span>
+      <span className="min-w-0 truncate">{label}</span>
+      <span className="ml-auto text-right text-xs text-text-3 tabular-nums">{note}</span>
     </DropdownMenu.Item>
   );
 }

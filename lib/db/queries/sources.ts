@@ -16,3 +16,11 @@ export function addSource(db: Db, input: NewSource): Source {
   if (!row) throw new Error("failed to insert source");
   return row;
 }
+
+export function findSourceByRoot(db: Db, root: string): Source | undefined {
+  return db.select().from(sources).where(eq(sources.root, root)).get();
+}
+
+export function removeSource(db: Db, id: number): void {
+  db.delete(sources).where(eq(sources.id, id)).run();
+}

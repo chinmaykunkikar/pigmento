@@ -59,9 +59,8 @@ function problem({ problem: code }: PictureProblem) {
 function safePath(input: string, sourceRoot: string): string | null {
   // Both raw and realpathed roots, so a symlinked temp dir (macOS /var -> /private/var)
   // still matches an in-bounds file while a symlink escaping the root is caught.
-  const roots = [
-    ...new Set([sourceRoot, realpathOrSelf(sourceRoot), tmpdir(), realpathOrSelf(tmpdir())]),
-  ];
+  const allowed = [sourceRoot, tmpdir(), ...(process.platform === "win32" ? [] : ["/tmp"])];
+  const roots = [...new Set(allowed.flatMap((root) => [root, realpathOrSelf(root)]))];
   const abs = resolve(input);
   if (!underAny(abs, roots)) return null; // lexically outside the boundary
   if (!underAny(realpathOrSelf(abs), roots)) return null; // symlink escapes the boundary

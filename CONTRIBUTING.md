@@ -99,7 +99,7 @@ The body should explain the *why* if it isn't already obvious from the diff. Avo
 
 1. Write a pure function in `lib/indexer/<stage>.ts` with typed input and output.
 2. Sequence it in `lib/indexer/run.ts`, writing inside a `db.transaction()`.
-3. New columns: edit `lib/db/schema.ts`, then `pnpm db:generate && pnpm db:migrate`.
+3. New columns: edit `lib/db/schema.ts`, then `pnpm db:generate`.
 4. Add any new query in `lib/db/queries/*.ts`.
 5. Run `pnpm pigmento index --full` against a real source to verify end-to-end.
 

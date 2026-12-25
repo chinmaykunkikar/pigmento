@@ -25,18 +25,15 @@ Icons written as code (inline SVG components) and icon packages are not indexed 
 
 ## Quick start
 
-Prerequisites: Node 24, [pnpm 10](https://pnpm.io). On macOS, if you have libvips installed via Homebrew, prefix `pnpm install` with `SHARP_IGNORE_GLOBAL_LIBVIPS=1`.
+Inside any project, with [Node](https://nodejs.org) 20.11 or newer:
 
 ```sh
-git clone https://github.com/chinmaykunkikar/pigmento.git
-cd pigmento
-pnpm install
-pnpm pigmento source add /path/to/your/repo
-pnpm pigmento index
-pnpm dev
+npx pigmento
 ```
 
-The app opens at `http://localhost:9900`. Add more projects from the menu at the top left, or via the CLI.
+It reads the project's images and opens the page in your browser. Run it in another project to add that one too.
+
+The index is kept in `~/.pigmento`. Pigmento doesn't write anything into your project.
 
 ## In the app
 
@@ -50,7 +47,13 @@ One page. Every image in the project is on the left.
 
 ## For coding agents
 
-`pigmento mcp` serves one tool, `find_similar_asset`: given an image file, it returns a verdict (`same`, `near`, `drawn`, `named`, `close` or `none`) and the closest images already in the repo. `pigmento init` adds a short note to `CLAUDE.md` or `AGENTS.md` telling agents to call it before adding an icon.
+Connect Pigmento to your agent as an MCP server. For Claude Code:
+
+```sh
+claude mcp add pigmento -- npx -y pigmento mcp
+```
+
+It has one tool, `find_similar_asset`: given an image file, it returns a verdict (`same`, `near`, `drawn`, `named`, `close` or `none`) and the closest images already in the project. `npx pigmento init` adds a short note to `CLAUDE.md` or `AGENTS.md` telling agents to call it before adding an icon.
 
 ## Stack
 
@@ -67,40 +70,44 @@ UI never imports from `lib/db/` or `lib/indexer/`; everything goes through `app/
 
 ## Configuration
 
-`pigmento.config.ts` at the repo root:
+None is needed. To change what Pigmento reads, add a `pigmento.config.ts` to the root of your project. These are the defaults:
 
 ```ts
-import type { Config } from "./lib/config/schema";
-
-const config: Config = {
-  codeRoots: ["./src", "./app", "./pages", "./layouts"],
+export default {
   extensions: ["svg", "png", "jpg", "jpeg", "webp", "gif"],
   ignore: ["**/node_modules/**", "**/.next/**", "**/.nuxt/**", "**/dist/**"],
   usage: { maxHitsPerAsset: 50 },
 };
-
-export default config;
 ```
+
+Add `codeRoots: ["../other-package"]` to look for references outside the project folder as well. Set `PIGMENTO_HOME` to keep the index somewhere other than `~/.pigmento`.
 
 ## Commands
 
 ```sh
-pnpm dev                        # next dev on :9900
-pnpm build && pnpm start        # production build
-pnpm pigmento source add <path>
-pnpm pigmento source list
-pnpm pigmento index [--full]
-pnpm pigmento status
-pnpm pigmento match <file>      # check a file against the project
-pnpm pigmento mcp               # MCP server for coding agents
-pnpm pigmento init              # add the agent note to CLAUDE.md / AGENTS.md
-pnpm db:generate                # drizzle-kit generate from schema diff
-pnpm db:migrate                 # apply pending migrations
-pnpm db:studio                  # web UI for the SQLite store
-pnpm typecheck
-pnpm lint
-pnpm test
-pnpm fmt
+pigmento [folder]               # read a project and open the page
+pigmento match <file>           # check a file against the project you are in
+pigmento index [--full]         # read new and changed files in every project
+pigmento status                 # list projects
+pigmento source add <folder>    # add a project without opening the page
+pigmento source remove <id>     # forget a project; its files are not touched
+pigmento mcp                    # MCP server for coding agents
+pigmento init                   # add the agent note to CLAUDE.md / AGENTS.md
+```
+
+## Working on Pigmento
+
+Needs Node 24 and [pnpm 10](https://pnpm.io). On macOS, if you have libvips installed via Homebrew, prefix `pnpm install` with `SHARP_IGNORE_GLOBAL_LIBVIPS=1`.
+
+```sh
+git clone https://github.com/chinmaykunkikar/pigmento.git
+cd pigmento
+pnpm install
+pnpm dev                        # http://localhost:9900
+pnpm pigmento <command>         # the commands above, from source
+pnpm typecheck && pnpm lint && pnpm test
+pnpm db:generate                # new migration from a schema change
+npm pack                        # build the package that npx installs
 ```
 
 ## Contributing

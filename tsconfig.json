@@ -27,7 +27,9 @@
     ".next/types/**/*.ts",
     "**/*.ts",
     "**/*.tsx",
-    ".next/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts",
+    ".next-package/types/**/*.ts",
+    ".next-package/dev/types/**/*.ts"
   ],
   "exclude": ["node_modules", "design-source"]
 }
