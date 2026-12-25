@@ -120,7 +120,7 @@ Indexer (lib/indexer/, scripts/pigmento.ts)
 
 - **UI imports from `lib/db/` and `lib/indexer/` are type-only** (`import type`). Runtime data flows exclusively via TanStack Query → `app/api/**`.
 - **Only the indexer scans the source tree.** API handlers may `stat` a path to validate it, and serve a single asset via `/api/preview/:id`; none of them walk directories.
-- **One writer:** the indexer (assets, pictures, usages, `index_runs`), plus `POST /api/sources` for the source row. Nothing changes images in the user's repo; cleanup plans live in the browser and leave it as text. Pigmento writes only two things into a repo: `pigmento init` adds its own block to `CLAUDE.md` / `AGENTS.md`, and the CLI and MCP server keep their index in `data/`.
+- **One writer:** the indexer (assets, pictures, usages, `index_runs`), plus `lib/projects.ts` for adding and removing projects. Nothing changes images in the user's repo; cleanup plans live in the browser and leave it as text. The only thing Pigmento writes into a repo is the block `pigmento init` adds to `CLAUDE.md` / `AGENTS.md`. The page, CLI and MCP server share one index, `~/.pigmento/pigmento.db` (`PIGMENTO_HOME` moves it).
 - **Cross-process exclusion lives in SQLite.** The `index_runs` partial unique index is the lock; the in-process `globalThis` registry holds live handles only. Never add a JS-only guard for something a second process can race.
 - **Every UI-facing query must hit an index.** Drizzle gives you type-safe query builders; if the compiled SQL has an unindexed scan on a >1k-row table, it's a bug.
 - **Never mount hundreds of rows at once.** The wall is a canvas, tiles stop at 160, and long lists add 24 rows at a time as you scroll.
@@ -128,9 +128,9 @@ Indexer (lib/indexer/, scripts/pigmento.ts)
 ## Data layer (Drizzle)
 
 - Schema lives at `lib/db/schema.ts`. One `pgTable`-style definition per table. Relationships defined via `relations()` for type-inferred joins.
-- Migrations generated with `pnpm db:generate`, applied with `pnpm db:migrate`.
+- Migrations generated with `pnpm db:generate`. `getDb()` applies them, so nobody runs a migration by hand.
 - Queries live in `lib/db/queries/{domain}.ts`. One exported function per use case. Never compose queries inline inside route handlers.
-- Connection singleton at `lib/db/client.ts`: `drizzle(new Database(dbPath), { schema })` + `PRAGMA journal_mode = WAL`.
+- Connection singleton at `lib/db/client.ts`: one index per machine, in `~/.pigmento`, WAL mode.
 - Prefer Drizzle's query API (`db.query.assets.findMany({...})`) over raw SQL. Drop to raw `sql\`...\`` only for `PRAGMA` and for expressions the builder lacks.
 - Transactions: `db.transaction((tx) => { ... })`. Always wrap bulk writes.
 
@@ -195,11 +195,18 @@ lib/
 scripts/pigmento.ts     CLI entry (commander), binary name `pigmento`
 drizzle.config.ts
 biome.json
-data/               sqlite + uploads (gitignored)
-pigmento.config.ts
 ```
 
 **Matching.** `lib/match` is the only matcher; the page, `pigmento match` and the MCP tool all go through `matchPicture`. A picture is drawn at 96px, turned into a shape fingerprint, ranked against the stored ones, and named with the help of `known.json` (Lucide and Phosphor drawings and tags, rebuilt with `node scripts/build-known.mjs`). The limits are at the top of `verdict.ts`. If you change `shape.ts` or `compare.ts`, stored fingerprints no longer match: add a migration that clears `pictures` and `last_indexed_at`.
+
+## The npm package
+
+`npx pigmento` is `dist/cli.js` plus `dist/app`, a standalone Next build that `scripts/open.ts` starts on 127.0.0.1. `npm pack` builds both (`scripts/build-cli.mjs`).
+
+- `dependencies` is what a user's machine installs. Anything only the page needs goes in `devDependencies`, because the page ships prebuilt.
+- `sharp` and `better-sqlite3` are never copied into `dist/app`; npm installs them for the user's machine.
+- `proxy.ts` refuses API requests from other websites and other hosts. Keep it: the API can read any project folder.
+- Before publishing, install the packed file in an empty folder and run it inside a project that has never seen Pigmento. Chinmay publishes, or says so.
 
 ## Commands
 
@@ -207,9 +214,8 @@ pigmento.config.ts
 - `pnpm build && pnpm start`
 - `pnpm index` — `tsx scripts/pigmento.ts index`
 - `pnpm index:full` — drop caches, re-scan everything
-- `pnpm pigmento <cmd>` — general CLI (`status`, `source add <path>`, `match <file>`, `mcp`, `init`)
+- `pnpm pigmento <cmd>` — general CLI (`status`, `source add <path>`, `source remove <id>`, `match <file>`, `mcp`, `init`)
 - `pnpm db:generate` — drizzle-kit generate (new migration from schema diff)
-- `pnpm db:migrate` — drizzle-kit migrate (apply pending migrations)
 - `pnpm db:studio` — drizzle-kit studio (web UI for inspecting DB)
 - `pnpm typecheck` — `tsc --noEmit`
 - `pnpm lint` — `biome check .`
@@ -238,7 +244,7 @@ pigmento.config.ts
 
 1. Write the pure function in `lib/indexer/<stage>.ts` with a typed input and output.
 2. Add the stage to `lib/indexer/run.ts` as a sequenced step, writing inside a `db.transaction()`.
-3. If new columns are needed: add to `lib/db/schema.ts`, then `pnpm db:generate && pnpm db:migrate`.
+3. If new columns are needed: add to `lib/db/schema.ts`, then `pnpm db:generate`.
 4. Update `lib/db/queries/*.ts` with any new query that reads the field.
 5. Run `pnpm pigmento index --full` against a real repo to verify end-to-end.
 
@@ -253,7 +259,7 @@ pigmento.config.ts
 
 1. `pnpm typecheck && pnpm lint && pnpm test` clean
 2. `pnpm dev` renders; manually walk the affected screens
-3. For DB changes: `pnpm db:studio` and verify counts/indexes, or `sqlite3 data/pika.db`
+3. For DB changes: `pnpm db:studio` and verify counts/indexes, or `sqlite3 ~/.pigmento/pigmento.db`
 4. For indexer changes: `pnpm pigmento index --full` against a real repo
 5. Visual check against `DESIGN.md`, including a phone width and keyboard only
 

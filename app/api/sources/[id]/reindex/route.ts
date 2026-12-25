@@ -21,7 +21,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const source = getSource(db, parsedParams.data.id);
   if (!source) return fail("source not found", 404);
 
-  const config = await loadConfig();
+  const config = await loadConfig(source.root);
   try {
     const { promise } = startIndexerRun({ db, source, config, full: body.data.full ?? false });
     promise.catch(() => {});

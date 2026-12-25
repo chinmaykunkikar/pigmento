@@ -45,6 +45,7 @@ export type ExplorerState = {
   removePlanAction: (actionId: string) => void;
   renamePlan: (name: string) => void;
   clearPlan: () => void;
+  clearPlanFor: (sourceId: number) => void;
 
   planDrawerOpen: boolean;
   setPlanDrawerOpen: (open: boolean) => void;
@@ -99,6 +100,8 @@ export const useExplorerStore = create<ExplorerState>()(
           return { draftPlan: { ...s.draftPlan, name, updatedAt: Date.now() } };
         }),
       clearPlan: () => set({ draftPlan: null }),
+      clearPlanFor: (sourceId) =>
+        set((s) => (s.draftPlan?.sourceId === sourceId ? { draftPlan: null } : s)),
 
       planDrawerOpen: false,
       setPlanDrawerOpen: (planDrawerOpen) => set({ planDrawerOpen }),

@@ -21,22 +21,26 @@ function ensureJson(res: Response, path: string): void {
   }
 }
 
-export async function apiGet<T>(path: string): Promise<T> {
-  const res = await fetch(path, { headers: { Accept: "application/json" } });
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(path, {
+    ...init,
+    headers: { Accept: "application/json", ...init.headers },
+  });
   ensureJson(res, path);
   const json = (await res.json()) as ApiResponse<T>;
   if (!json.success) throw new ApiError(res.status, res.statusText || "error", path, json.error);
   return json.data;
 }
 
-export async function apiPost<T, B>(path: string, body: B): Promise<T> {
-  const res = await fetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(body),
-  });
-  ensureJson(res, path);
-  const json = (await res.json()) as ApiResponse<T>;
-  if (!json.success) throw new ApiError(res.status, res.statusText || "error", path, json.error);
-  return json.data;
+export function apiGet<T>(path: string): Promise<T> {
+  return request(path);
+}
+
+export function apiPost<T, B>(path: string, body: B): Promise<T> {
+  const headers = { "Content-Type": "application/json" };
+  return request(path, { method: "POST", headers, body: JSON.stringify(body) });
+}
+
+export function apiDelete<T>(path: string): Promise<T> {
+  return request(path, { method: "DELETE" });
 }

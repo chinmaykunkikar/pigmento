@@ -2,8 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { useExplorerStore } from "@/lib/store";
 import type { Source } from "../db/schema";
-import { apiGet, apiPost } from "./client";
+import { apiDelete, apiGet, apiPost } from "./client";
 import { qk } from "./keys";
 
 const WAITING_MS = 3000;
@@ -38,6 +39,17 @@ export function useAddSource() {
       apiPost<Source, { root: string; label?: string }>("/api/sources", input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.sources });
+    },
+  });
+}
+
+export function useRemoveSource(sourceId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiDelete<Source>(`/api/sources/${sourceId}`),
+    onSuccess: () => {
+      useExplorerStore.getState().clearPlanFor(sourceId);
+      return qc.invalidateQueries({ queryKey: qk.sources });
     },
   });
 }

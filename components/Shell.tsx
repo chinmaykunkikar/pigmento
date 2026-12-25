@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { useSelectedSource } from "@/lib/hooks/useSelectedSource";
 import { type IndexerRun, useIndexerStatus } from "@/lib/queries/indexer-status";
 import { useSources } from "@/lib/queries/sources";
@@ -13,8 +13,19 @@ import { IndexingStrip } from "./indexing/IndexingStrip";
 import { PlanDrawer } from "./plan/PlanDrawer";
 import { ErrorState } from "./primitives/ErrorState";
 
+function useProjectInAddress(): void {
+  const select = useExplorerStore((s) => s.setSelectedSource);
+  useEffect(() => {
+    const id = Number(new URLSearchParams(window.location.search).get("project"));
+    if (!Number.isInteger(id) || id <= 0) return;
+    select(id);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [select]);
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   const run = useIndexerStatus();
+  useProjectInAddress();
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden bg-bg">
       <Content run={run}>{children}</Content>

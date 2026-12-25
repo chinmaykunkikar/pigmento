@@ -2,10 +2,10 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import type { StageEvent } from "@/lib/indexer/events";
+import { ProjectError } from "@/lib/projects";
 import { version } from "@/lib/version";
 import { err } from "./envelope";
 import { appendToolLog, argDigest } from "./log";
-import { repoRootOf } from "./repo";
 import { IndexFailedError, NotIndexedError, type ResolvedRepo, resolveRepoSource } from "./source";
 import { findSimilarAsset } from "./tools";
 
@@ -18,6 +18,9 @@ type ProgressExtra = {
 };
 
 function mapError(e: unknown): object {
+  if (e instanceof ProjectError) {
+    return err("invalid_input", e.message, "start the MCP server from inside a project folder");
+  }
   if (e instanceof NotIndexedError) return err("not_indexed", e.message, e.remedy);
   if (e instanceof IndexFailedError) {
     return { ...err("index_failed", e.message, e.remedy), stage: e.stage };
@@ -59,8 +62,6 @@ export function buildServer(): McpServer {
     { name: "pigmento", version },
     { instructions: SERVER_INSTRUCTIONS },
   );
-  const dbPath = `${repoRootOf(process.cwd())}/data/pika.db`;
-
   async function dispatch(
     name: string,
     args: unknown,
@@ -80,7 +81,7 @@ export function buildServer(): McpServer {
         ? String((env as Record<string, unknown>).code)
         : "ok";
     try {
-      appendToolLog(dbPath, {
+      appendToolLog({
         ts: new Date().toISOString(),
         tool: name,
         argDigest: argDigest(args),
