@@ -1,6 +1,6 @@
+import { z } from "zod";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { type Plan, type PlanAction, planAction } from "./plan/schema";
 
 const LEGACY_UI_KEY = "pika:ui";
 
@@ -22,17 +22,31 @@ const uiStorage = createJSONStorage(() => {
   };
 });
 
-type SavedState = Pick<ExplorerState, "selectedSourceId" | "draftPlan">;
+const PlannedMerge = z.object({
+  kind: z.literal("merge-exact"),
+  hashKey: z.string().min(1),
+  keep: z.object({ relPath: z.string().min(1) }),
+});
+
+const OldPlan = z.object({ sourceId: z.number(), actions: z.array(z.unknown()) });
+
+export type Carried = { sourceId: number; merges: { hash: string; keep: string }[] };
+
+type SavedState = Pick<ExplorerState, "selectedSourceId" | "carried">;
 
 export function migrateUiState(saved: unknown): SavedState {
-  const { selectedSourceId, draftPlan } = (saved ?? {}) as Partial<SavedState>;
-  const actions = Array.isArray(draftPlan?.actions) ? draftPlan.actions : null;
+  const { selectedSourceId, draftPlan } = (saved ?? {}) as {
+    selectedSourceId?: number;
+    draftPlan?: unknown;
+  };
+  const plan = OldPlan.safeParse(draftPlan).data;
+  const merges = (plan?.actions ?? []).flatMap((action) => {
+    const merge = PlannedMerge.safeParse(action).data;
+    return merge ? [{ hash: merge.hashKey, keep: merge.keep.relPath }] : [];
+  });
   return {
     selectedSourceId: selectedSourceId ?? null,
-    draftPlan:
-      draftPlan && actions
-        ? { ...draftPlan, actions: actions.flatMap((a) => planAction.safeParse(a).data ?? []) }
-        : null,
+    carried: plan && merges.length > 0 ? { sourceId: plan.sourceId, merges } : null,
   };
 }
 
@@ -40,78 +54,25 @@ export type ExplorerState = {
   selectedSourceId: number | null;
   setSelectedSource: (id: number | null) => void;
 
-  draftPlan: Plan | null;
-  addPlanAction: (action: PlanAction, sourceId: number, sourceLabel: string) => void;
-  removePlanAction: (actionId: string) => void;
-  renamePlan: (name: string) => void;
-  clearPlan: () => void;
-  clearPlanFor: (sourceId: number) => void;
-
-  planDrawerOpen: boolean;
-  setPlanDrawerOpen: (open: boolean) => void;
+  carried: Carried | null;
+  forgetCarried: () => void;
 };
 
 export const useExplorerStore = create<ExplorerState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       selectedSourceId: null,
       setSelectedSource: (id) => set({ selectedSourceId: id }),
 
-      draftPlan: null,
-      addPlanAction: (action: PlanAction, sourceId: number, sourceLabel: string) => {
-        const now = Date.now();
-        const cur = get().draftPlan;
-        const base: Plan =
-          cur && cur.sourceId === sourceId
-            ? cur
-            : {
-                version: "pika/plan v1",
-                id: `plan-${now.toString(36)}`,
-                name: `Cleanup for ${sourceLabel}`,
-                sourceId,
-                sourceLabel,
-                createdAt: now,
-                updatedAt: now,
-                actions: [],
-              };
-        const exists = base.actions.some((a) => a.id === action.id);
-        set({
-          draftPlan: {
-            ...base,
-            updatedAt: now,
-            actions: exists ? base.actions : [...base.actions, action],
-          },
-        });
-      },
-      removePlanAction: (actionId: string) =>
-        set((s) => {
-          if (!s.draftPlan) return s;
-          return {
-            draftPlan: {
-              ...s.draftPlan,
-              updatedAt: Date.now(),
-              actions: s.draftPlan.actions.filter((a) => a.id !== actionId),
-            },
-          };
-        }),
-      renamePlan: (name: string) =>
-        set((s) => {
-          if (!s.draftPlan) return s;
-          return { draftPlan: { ...s.draftPlan, name, updatedAt: Date.now() } };
-        }),
-      clearPlan: () => set({ draftPlan: null }),
-      clearPlanFor: (sourceId) =>
-        set((s) => (s.draftPlan?.sourceId === sourceId ? { draftPlan: null } : s)),
-
-      planDrawerOpen: false,
-      setPlanDrawerOpen: (planDrawerOpen) => set({ planDrawerOpen }),
+      carried: null,
+      forgetCarried: () => set({ carried: null }),
     }),
     {
       name: "pigmento:ui",
       storage: uiStorage,
-      version: 5,
+      version: 6,
       migrate: migrateUiState,
-      partialize: ({ selectedSourceId, draftPlan }) => ({ selectedSourceId, draftPlan }),
+      partialize: ({ selectedSourceId, carried }) => ({ selectedSourceId, carried }),
     },
   ),
 );

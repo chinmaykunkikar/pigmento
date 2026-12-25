@@ -18,7 +18,7 @@ local-first · macos · linux · windows · MIT
 - Scans every image and icon file under one or more local folders.
 - Finds exact copies by content, look-alikes by how they are drawn, and images with similar names or meanings.
 - Shows where each image is referenced in your code and styles, and which ones nothing references.
-- Collects copies to merge and images to review into a cleanup plan you can paste into any coding agent.
+- Walks you through the copies one set at a time. You choose which file stays, your coding agent makes the change, and Pigmento reads the code again to confirm it.
 - Lets coding agents run the same search before they add an icon.
 
 Icons written as code (inline SVG components) and icon packages are not indexed yet.
@@ -42,8 +42,10 @@ One page. Every image in the project is on the left, in two tabs: **Icons**, and
 - **Type a name.** It also finds other words for the same thing: "bin" finds `trash.svg`.
 - **Give it a picture.** Paste or drop an icon, a screenshot, or SVG or JSX code. You get a verdict and the closest files. Icons are laid over each other; drag to pull them apart. Pictures are found even after they were resized, cropped or recoloured, and shown side by side.
 - **Click an image** for its exact copies, other sizes and styles, look-alikes, similar names, and the lines of code that mention it. `Enter` copies its path.
-- **See the leftovers.** Two buttons show the images saved more than once and the ones no code mentions.
-- **Plan a cleanup.** Collect copies to merge and images to review, then copy the plan as a prompt, JSON, CSV or YAML. Pigmento never changes your images itself.
+- **Tidy up copies.** Open the duplicates and go through them with the keyboard: `Enter` keeps the suggested file, `S` leaves a set separate. **Pick the best** settles every likely set at once, and you can still change any of them. Every line that has to change is shown before you decide. Then copy the text for your coding agent, and press **Check the code** when it is done. Whatever doesn't match yet is listed.
+- **Check what nothing references.** Copy the list and ask your agent to look into each file before anything is deleted.
+
+Pigmento never changes your images or your code itself.
 
 ## For coding agents
 
@@ -86,6 +88,7 @@ Add `codeRoots: ["../other-package"]` to look for references outside the project
 ```sh
 pigmento [folder]               # read a project and open the page
 pigmento match <file>           # check a file against the project you are in
+pigmento plan                   # print the merges you chose, as text for a coding agent
 pigmento index [--full]         # read new and changed files in every project
 pigmento status                 # list projects
 pigmento source add <folder>    # add a project without opening the page

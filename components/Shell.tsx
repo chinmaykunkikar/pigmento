@@ -10,7 +10,6 @@ import { EmptyState } from "./empty/EmptyState";
 import { FirstIndex } from "./empty/FirstIndex";
 import { IndexingCenter } from "./indexing/IndexingCenter";
 import { IndexingStrip } from "./indexing/IndexingStrip";
-import { PlanDrawer } from "./plan/PlanDrawer";
 import { ErrorState } from "./primitives/ErrorState";
 
 function useProjectInAddress(): void {
@@ -69,7 +68,6 @@ function Content({ run, children }: { run: IndexerRun | null; children: ReactNod
     <>
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       {running ? <IndexingStrip run={running} /> : null}
-      <PlanDrawer sourceLabel={source.label} />
     </>
   );
 }

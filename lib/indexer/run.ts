@@ -11,6 +11,7 @@ import { categorize } from "./category";
 import { deleteMissing } from "./delete";
 import { emitStage } from "./events";
 import { hashBuffer } from "./hash";
+import { followMerges } from "./merges";
 import { arrangePictures, savePictures } from "./pictures";
 import { Progress } from "./progress";
 import { acquireRun, completeRun } from "./run-registry";
@@ -148,13 +149,10 @@ async function runStages(opts: IndexerOptions): Promise<void> {
   });
 
   await stage(progress, sourceId, "usage-scan", async () => {
-    const hits = await scanUsages({
-      sourceId,
-      codeRoots: [source.root, ...outsideRoots(source.root, config.codeRoots)],
-      ignore: config.ignore,
-      assets: allAssets,
-    });
-    const n = rebuildUsages(db, sourceId, hits);
+    const codeRoots = [source.root, ...outsideRoots(source.root, config.codeRoots)];
+    const reading = { sourceId, codeRoots, ignore: config.ignore, assets: allAssets };
+    const n = rebuildUsages(db, sourceId, await scanUsages(reading));
+    await followMerges({ db, root: source.root, ...reading });
     return { result: n, detail: `${n} hits` };
   });
 

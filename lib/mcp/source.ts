@@ -1,7 +1,8 @@
+import { sep } from "node:path";
 import { loadConfig } from "@/lib/config/load";
 import type { Config } from "@/lib/config/schema";
 import { type Db, getDb } from "@/lib/db/client";
-import { findSourceByRoot } from "@/lib/db/queries/sources";
+import { findSourceByRoot, listSources } from "@/lib/db/queries/sources";
 import type { Source } from "@/lib/db/schema";
 import { indexerEvents, type StageEvent } from "@/lib/indexer/events";
 import { runIndexer } from "@/lib/indexer/run";
@@ -41,13 +42,15 @@ export type ResolvedRepo = {
   coldStarted: boolean;
 };
 
-// Resolves the mounted repo (git top-level of cwd) to its one source row, cold-
-// starting a synchronous index (D4.3) when the repo has never been indexed.
+// Resolves cwd to the closest project already added between it and the git top-level,
+// or else to the git top-level, cold-starting a synchronous index (D4.3) when that has
+// never been indexed.
 export async function resolveRepoSource(
   opts: { cwd?: string; onProgress?: (ev: StageEvent) => void } = {},
 ): Promise<ResolvedRepo> {
-  const root = projectRoot(repoRootOf(opts.cwd ?? process.cwd()));
+  const cwd = projectRoot(opts.cwd ?? process.cwd());
   const db = getDb();
+  const root = closestProject(db, cwd, projectRoot(repoRootOf(cwd)));
   const config = await loadConfig(root);
 
   const existing = findSourceByRoot(db, root);
@@ -57,6 +60,15 @@ export async function resolveRepoSource(
   const source = findSourceByRoot(db, root);
   if (!source) throw new IndexFailedError("index completed but the source row is missing");
   return { db, source, config, coldStarted: true };
+}
+
+export function closestProject(db: Db, cwd: string, repo: string): string {
+  const isInside = (path: string, folder: string) => `${path}${sep}`.startsWith(`${folder}${sep}`);
+  const [closest] = listSources(db)
+    .map(({ root }) => root)
+    .filter((root) => isInside(cwd, root) && isInside(root, repo))
+    .sort((a, b) => b.length - a.length);
+  return closest ?? repo;
 }
 
 // In-process coalescing: two concurrent first tool calls share one index promise

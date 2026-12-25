@@ -139,9 +139,6 @@ Summary of what was proposed:
 
 Added by /plan-eng-review on 2026-06-10 after the full-codebase audit. The fix sweep itself (matching guards, MAD calibration, background indexing, dispatch persistence, rename safety, vitest harness, deletion batch) is tracked in the eng-review tasks artifact, not here. These are the items deliberately left out of that sweep.
 
-### E1. Revalidate persisted plans against the live index
-`draftPlan` persists to localStorage as frozen assetId/relPath snapshots (`lib/store.ts` does the same for cartIds). A full reindex reassigns ids, so an exported plan can carry stale paths. Fix on PlanDrawer open: re-resolve each item, remap by contentHash where possible, and surface a "stale item" state for the rest. Needs a small UX decision (flag vs drop vs remap). Start at `lib/plan/build.ts`.
-
 ### E2. Rasterization v2 (the real white-collapse fix) — TRIGGER: after the sweep's hygiene columns ship and a measurement baseline exists
 The sweep's entropy guards EXCLUDE degenerate illustrations; v2 makes them matchable again. Scope: adaptive density from viewBox (~512px target), `sharp.trim()` whitespace crop, hash the alpha/coverage channel when the flattened greyscale is near-uniform (mean>245), render-large-then-area-downsample for the 9x8 dHash. Bump a phash version column so reindex recomputes only stale rows. Golden-file test set required.
 

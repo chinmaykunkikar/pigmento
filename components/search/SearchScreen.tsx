@@ -2,7 +2,9 @@
 
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Source } from "@/lib/db/schema";
-import { useMeanings, useThumbs } from "@/lib/queries/stock";
+import { useCopying } from "@/lib/hooks/useCopying";
+import { useMeanings, useRefreshStock, useThumbs } from "@/lib/queries/stock";
+import { useCarriedMerges, useSets } from "@/lib/queries/tidy";
 import { svgPicture } from "@/lib/search/picture";
 import { previewUrl } from "@/lib/search/preview";
 import type { Item, Stock, Stocks } from "@/lib/search/stock";
@@ -10,8 +12,10 @@ import { useKeys } from "@/lib/search/useKeys";
 import { usePictureInput } from "@/lib/search/usePictureInput";
 import { type Scene, useSearch } from "@/lib/search/useSearch";
 import { matchHeadline, plural, shortProject, usesText } from "@/lib/search/wording";
+import type { Stop } from "@/lib/tidy/round";
 import type { Thumbs } from "@/lib/wall/thumbs";
 import type { Wall } from "@/lib/wall/wall";
+import { TidyUp } from "../tidy/TidyUp";
 import { Bar } from "./Bar";
 import type { Spot } from "./flight";
 import { IconWall } from "./IconWall";
@@ -21,7 +25,6 @@ import { Panel } from "./Panel";
 import { ThumbUrls } from "./Thumb";
 
 const LEAVING_MS = 120;
-const COPIED_MS = 1400;
 
 function useThumbUrls(thumbs: Thumbs | undefined): (item: Item) => string {
   const { urlOf, forget } = useMemo(() => {
@@ -58,25 +61,6 @@ function useLingering(scene: Scene): { shown: Scene | null; leaving: boolean } {
   return { shown: open ? scene : last, leaving: !open };
 }
 
-function useCopying(say: (text: string) => void) {
-  const [copied, setCopied] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const copy = useCallback(
-    async (item: Item) => {
-      const done = await navigator.clipboard.writeText(item.path).then(
-        () => "Copied",
-        () => "Copy failed",
-      );
-      setCopied(done);
-      say(`${done} ${item.path}`);
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => setCopied(null), COPIED_MS);
-    },
-    [say],
-  );
-  return { copied, copy };
-}
-
 function originIn(wall: RefObject<Wall | null>, stock: Stock) {
   return (id: number): Spot | null => {
     const item = stock.byId.get(id);
@@ -105,13 +89,24 @@ export function SearchScreen({ source, stocks }: Props) {
   const { scene } = search;
   const stock = stocks[scene.kind];
   const urlOf = useThumbUrls(thumbs.data);
-  const { copied, copy } = useCopying(setSpoken);
+  const { copied, copy: copyText } = useCopying(setSpoken);
+  const copy = useCallback((item: Item) => copyText(item.path), [copyText]);
+  const sets = useSets(source.id).data;
+  useCarriedMerges(source.id, sets);
+  const [tidying, setTidying] = useState<Stop | null>(null);
+  const isTidying = tidying !== null && sets !== undefined && thumbs.data !== undefined;
   const { shown, leaving } = useLingering(scene);
   const origin = useMemo(() => originIn(wall, stock), [stock]);
   const say = useCallback((item: Item) => setSpoken(`${item.name}, ${usesText(item)}`), []);
   const focusField = () => field.current?.focus();
+  const refreshStock = useRefreshStock(source.id);
+  const leaveTidyUp = () => {
+    setTidying(null);
+    refreshStock();
+    requestAnimationFrame(focusField);
+  };
   const split = stocks.icon.items.length > 0 && stocks.picture.items.length > 0;
-  const { over, chooseFile } = usePictureInput((picture) => {
+  const { over, chooseFile } = usePictureInput(!isTidying, (picture) => {
     void search.check(picture);
     focusField();
   });
@@ -126,13 +121,18 @@ export function SearchScreen({ source, stocks }: Props) {
 
   return (
     <ThumbUrls value={urlOf}>
-      <div className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] phone:grid-cols-[minmax(0,1fr)_21.25rem] phone:grid-rows-[auto_minmax(0,1fr)] wide:grid-cols-[minmax(0,1fr)_22.5rem] wide:grid-rows-[4rem_minmax(0,1fr)] full:grid-cols-[minmax(0,1fr)_25rem]">
+      <div
+        inert={isTidying}
+        className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] phone:grid-cols-[minmax(0,1fr)_21.25rem] phone:grid-rows-[auto_minmax(0,1fr)] wide:grid-cols-[minmax(0,1fr)_22.5rem] wide:grid-rows-[4rem_minmax(0,1fr)] full:grid-cols-[minmax(0,1fr)_25rem]"
+      >
         <Bar
           field={field}
           source={source}
           stock={stock}
           images={stocks.icon.items.length + stocks.picture.items.length}
           scene={scene}
+          sets={sets}
+          onTidy={setTidying}
           onType={search.type}
           onFilter={search.toggleFilter}
         />
@@ -200,7 +200,8 @@ export function SearchScreen({ source, stocks }: Props) {
           <Panel
             scene={scene}
             stock={stock}
-            source={source}
+            sets={sets}
+            label={source.label}
             project={project}
             problem={search.problem}
             checking={search.checking}
@@ -208,6 +209,8 @@ export function SearchScreen({ source, stocks }: Props) {
             origin={origin}
             onCopy={() => chosen && copy(chosen)}
             onOpen={search.pick}
+            onTidy={setTidying}
+            say={setSpoken}
             onChooseFile={chooseFile}
             onSample={({ name, svg }) => {
               void search.check(svgPicture(svg, name));
@@ -220,6 +223,16 @@ export function SearchScreen({ source, stocks }: Props) {
           {spoken}
         </p>
       </div>
+      {isTidying ? (
+        <TidyUp
+          source={source}
+          stocks={stocks}
+          thumbs={thumbs.data}
+          sets={sets}
+          stop={tidying}
+          onLeave={leaveTidyUp}
+        />
+      ) : null}
     </ThumbUrls>
   );
 }

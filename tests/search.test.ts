@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StockImage } from "@/lib/db/queries/stock";
 import type { Near, PictureMatch } from "@/lib/match/find";
-import { mergeCopies, reviewUnused } from "@/lib/plan/build";
-import { generatePrompt } from "@/lib/plan/prompt";
-import { planAction, planFormatVersion } from "@/lib/plan/schema";
 import {
   buildStock,
   buildStocks,
@@ -26,6 +23,7 @@ function image(path: string, more: Partial<StockImage> = {}): StockImage {
     pale: false,
     across: id,
     down: 0,
+    apart: false,
   };
   const kind = "icon" as const;
   return { id, path, kind, hash: `hash-${id}`, ...rest, ...more };
@@ -179,56 +177,23 @@ describe("uses", () => {
   });
 });
 
-describe("cleanup plan", () => {
-  const { items } = buildStock([
-    image("a/old.svg", { hash: "same", uses: 0 }),
-    image("b/home.svg", { hash: "same", uses: 3 }),
-  ]);
-
-  it("keeps the copy the code uses most, whichever copy is open", () => {
-    const action = mergeCopies([...items].reverse());
-    expect(planAction.safeParse(action).success).toBe(true);
-    expect(mergeCopies(items)).toMatchObject({ id: action.id, keep: { relPath: "b/home.svg" } });
-    const prompt = generatePrompt({
-      version: planFormatVersion,
-      id: "plan-1",
-      name: "Cleanup",
-      sourceId: 1,
-      sourceLabel: "repo",
-      createdAt: 1,
-      updatedAt: 1,
-      actions: [action],
-    });
-    expect(prompt).toContain("Keep: `b/home.svg`");
-    expect(prompt).toContain("Drop: `a/old.svg`");
+describe("duplicates still to settle", () => {
+  it("leaves out copies that are separate on purpose, until another one turns up", () => {
+    const apart = [
+      image("a/home.svg", { hash: "same", apart: true }),
+      image("b/home.svg", { hash: "same", apart: true }),
+    ];
+    const other = [image("a/bell.svg", { hash: "bell" }), image("b/bell.svg", { hash: "bell" })];
+    const settled = buildStock([...apart, ...other, image("one.svg")]);
+    expect(names(settled.repeated)).toEqual(["bell.svg", "bell.svg"]);
+    const added = buildStock([...apart, image("c/home.svg", { hash: "same" })]);
+    expect(added.repeated).toHaveLength(3);
   });
 
-  it("tells the agent about lines that might mean a dropped file", () => {
-    const { items: copies } = buildStock([
-      image("a/home.svg", { hash: "same", uses: 2 }),
-      image("b/home.svg", { hash: "same", uses: 1, maybe: 3 }),
-    ]);
-    const at = { createdAt: 1, updatedAt: 1, sourceId: 1, sourceLabel: "repo" };
-    const actions = [mergeCopies(copies)];
-    expect(
-      generatePrompt({ version: planFormatVersion, id: "plan-2", name: "Cleanup", actions, ...at }),
-    ).toContain(
-      "Drop: `b/home.svg` (1 reference to rewrite; check 3 more that name this file but could mean another one)",
-    );
-  });
-
-  it("never plans to merge a file into itself, even after the list was loaded again", () => {
+  it("finds no copies of a file that was loaded again", () => {
     const images = [image("only.svg")];
     const [open] = buildStock(images).items;
-    const reloaded = buildStock(images);
     if (!open) throw new Error("expected an item");
-    expect(copiesOf(open, reloaded)).toEqual([]);
-    expect(() => mergeCopies([open, ...reloaded.items])).toThrow();
-  });
-
-  it("asks for a review of a file nothing mentions", () => {
-    const [unused] = items;
-    if (!unused) throw new Error("expected an item");
-    expect(planAction.safeParse(reviewUnused(unused)).success).toBe(true);
+    expect(copiesOf(open, buildStock(images))).toEqual([]);
   });
 });

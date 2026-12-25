@@ -9,7 +9,9 @@ function makeQueryClient() {
       queries: {
         staleTime: Number.POSITIVE_INFINITY,
         refetchOnWindowFocus: false,
+        networkMode: "always",
       },
+      mutations: { networkMode: "always" },
     },
   });
 }

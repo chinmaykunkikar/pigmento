@@ -25,6 +25,7 @@ export type Stock = {
   items: Item[];
   byId: Map<number, Item>;
   copies: Map<string, Item[]>;
+  unsettled: Item[][];
   repeated: Item[];
   unused: Item[];
 };
@@ -76,11 +77,15 @@ export function buildStock(images: StockImage[]): Stock {
     item.place = distinctFolder(item, byTitle.get(item.title.toLowerCase()) ?? []);
   }
   const copies = groupBy(items, (i) => i.hash);
+  const unsettled = [...copies.values()].filter(
+    (set) => set.length > 1 && set.some(({ apart }) => !apart),
+  );
   return {
     items,
     byId: new Map(items.map((i) => [i.id, i])),
     copies,
-    repeated: items.filter((i) => (copies.get(i.hash)?.length ?? 0) > 1),
+    unsettled,
+    repeated: unsettled.flat(),
     unused: items.filter((i) => i.uses + i.maybe === 0),
   };
 }

@@ -5,23 +5,39 @@ import { type ReactNode, useState } from "react";
 import type { Source } from "@/lib/db/schema";
 import { useReindex } from "@/lib/queries/reindex";
 import { useRemoveSource, useSources } from "@/lib/queries/sources";
+import { plural } from "@/lib/search/wording";
 import { useExplorerStore } from "@/lib/store";
+import { goneIn, isOpen, type Stop } from "@/lib/tidy/round";
+import { type CopySet, isUnfinished } from "@/lib/tidy/status";
 import { relativeTime } from "@/lib/time";
 import { AddSourceDialog } from "../empty/AddSourceDialog";
 import { ChevronDown } from "../icons";
 
-type Props = { source: Source; summary: string; planned: number };
+type Props = {
+  source: Source;
+  summary: string;
+  sets: CopySet[] | undefined;
+  onTidy: (stop: Stop) => void;
+};
+
+function tidyNote(sets: CopySet[]): string {
+  const open = sets.filter(isOpen).length;
+  if (open > 0) return `${plural(open, "set")} to go`;
+  const waiting = sets.filter(isUnfinished).length;
+  if (waiting > 0) return `${plural(waiting, "set")} to merge`;
+  const gone = goneIn(sets);
+  return gone > 0 ? `${plural(gone, "file")} gone` : "";
+}
 
 const ITEM =
   "flex cursor-pointer items-baseline gap-4 px-3 py-2 text-base outline-none data-[highlighted]:bg-sunken data-[disabled]:cursor-default data-[disabled]:text-text-3";
 
-export function ProjectMenu({ source, summary, planned }: Props) {
+export function ProjectMenu({ source, summary, sets = [], onTidy }: Props) {
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState(false);
   const [removing, setRemoving] = useState(false);
   const sources = useSources().data ?? [];
   const select = useExplorerStore((s) => s.setSelectedSource);
-  const openPlan = useExplorerStore((s) => s.setPlanDrawerOpen);
   const reindex = useReindex(source.id);
   const remove = useRemoveSource(source.id);
   const indexed = source.lastIndexedAt ? relativeTime(source.lastIndexedAt) : "";
@@ -80,9 +96,10 @@ export function ProjectMenu({ source, summary, planned }: Props) {
               }}
             />
             <Action
-              label="Cleanup plan"
-              note={planned > 0 ? String(planned) : "Empty"}
-              onSelect={() => openPlan(true)}
+              label="Tidy up copies"
+              note={sets.length > 0 ? tidyNote(sets) : "None"}
+              disabled={sets.length === 0}
+              onSelect={() => onTidy("next")}
             />
             <Action
               label={removing ? "Yes, remove it" : `Remove ${source.label}…`}

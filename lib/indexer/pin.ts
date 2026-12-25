@@ -11,12 +11,14 @@ const START_FOLDERS = {
 };
 const MARKS = /^(?:[@~#$]+|(?:\.\.?\/)+)/;
 
-type Named = { asset: Asset; folder: string };
+export type ImageFile = Pick<Asset, "id" | "name" | "absPath">;
 
-export type Pin = { assets: Asset[]; sure: boolean };
+type Named = { asset: ImageFile; folder: string };
+
+export type Pin = { assets: ImageFile[]; sure: boolean };
 export type Pinner = (mention: Mention, name: string) => Pin;
 
-export function createPinner(assets: Asset[], packageFolders: string[]): Pinner {
+export function createPinner(assets: ImageFile[], packageFolders: string[]): Pinner {
   const byPath = new Map(assets.map((asset) => [pathKey(asset.absPath), asset]));
   const packages = new Set(packageFolders);
   const byName = new Map<string, Named[]>();
@@ -34,8 +36,8 @@ export function createPinner(assets: Asset[], packageFolders: string[]): Pinner 
     from: keyof typeof START_FOLDERS,
     folder: string,
     name: string,
-  ): Asset | null => {
-    const found = new Set<Asset | undefined>();
+  ): ImageFile | null => {
+    const found = new Set<ImageFile | undefined>();
     for (const parent of foldersAbove(codeFile)) {
       const isPackage = packages.has(parent);
       for (const start of START_FOLDERS[from]) found.add(at(name, parent, start, folder));
@@ -83,7 +85,7 @@ function allows(codeFile: string, { from, folder }: WrittenPath, named: Named[])
   return true;
 }
 
-function endingIn(folder: string, named: Named[]): Asset[] {
+function endingIn(folder: string, named: Named[]): ImageFile[] {
   const tail = `/${pathKey(posix.normalize(folder))}`;
   return named.filter((image) => image.folder.endsWith(tail)).map(({ asset }) => asset);
 }
@@ -93,7 +95,7 @@ function foldersAbove(file: string): string[] {
   return parent === file ? [] : [parent, ...foldersAbove(parent)];
 }
 
-function onlyOne(assets: Asset[]): Asset | null {
+function onlyOne(assets: ImageFile[]): ImageFile | null {
   return assets.length === 1 ? (assets[0] ?? null) : null;
 }
 
