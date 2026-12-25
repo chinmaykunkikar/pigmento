@@ -3,6 +3,7 @@ node_modules/
 .next-package/
 out/
 dist/
+*.tgz
 data/
 *.log
 .env

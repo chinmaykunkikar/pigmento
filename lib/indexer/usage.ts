@@ -4,6 +4,7 @@ import fg from "fast-glob";
 import pLimit from "p-limit";
 import type { Asset } from "../db/schema";
 import { classifyLine, initialBlockState, syntaxFor } from "./comment-detect";
+import { relativePath } from "./paths";
 import { createReferenceMatcher } from "./reference-match";
 
 const CODE_GLOB =
@@ -91,9 +92,7 @@ export async function scanUsages(opts: ScanOpts): Promise<UsageHit[]> {
                 out.push({
                   assetId: a.id,
                   sourceId,
-                  relPath: codeFile.startsWith(`${root}/`)
-                    ? codeFile.slice(root.length + 1)
-                    : codeFile,
+                  relPath: relativePath(root, codeFile),
                   absPath: codeFile,
                   line: i + 1,
                   snippet: line.trim().slice(0, 200),

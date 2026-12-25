@@ -206,7 +206,7 @@ biome.json
 - `dependencies` is what a user's machine installs. Anything only the page needs goes in `devDependencies`, because the page ships prebuilt.
 - `sharp` and `better-sqlite3` are never copied into `dist/app`; npm installs them for the user's machine.
 - `proxy.ts` refuses API requests from other websites and other hosts. Keep it: the API can read any project folder.
-- Before publishing, install the packed file in an empty folder and run it inside a project that has never seen Pigmento. Chinmay publishes, or says so.
+- CI packs it and runs `scripts/smoke.mjs` on Linux, Windows and macOS. Publish only when that is green, and only when Chinmay says so.
 
 ## Commands
 
