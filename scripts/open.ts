@@ -45,10 +45,9 @@ export async function openPage(folder: string | undefined, options: Options): Pr
     throw e;
   }
   say("Press Ctrl+C to stop.");
-  // an open page holds a progress stream, so a polite stop would wait for the tab to close
-  const stop = () => server.kill("SIGKILL");
-  process.on("SIGINT", stop);
-  process.on("SIGTERM", stop);
+  const stopWithoutWaitingForOpenTabs = () => server.kill("SIGKILL");
+  process.on("SIGINT", stopWithoutWaitingForOpenTabs);
+  process.on("SIGTERM", stopWithoutWaitingForOpenTabs);
   await stopped;
 }
 

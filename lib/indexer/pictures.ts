@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { assets, pictures } from "../db/schema";
 import { packShapes, unpackShapes } from "../match/compare";
+import { packScene } from "../match/scene";
 import { arrange } from "./arrange";
 import type { IndexedImage } from "./run";
 
@@ -25,6 +26,8 @@ export function savePictures(db: Db, sourceId: number, images: IndexedImage[]): 
         thumb: drawing.thumb,
         shapes: packShapes(drawing.shapes),
         pale: drawing.pale,
+        kind: drawing.kind,
+        scene: drawing.kind === "picture" && drawing.scene ? packScene(drawing.scene) : null,
       };
       tx.insert(pictures)
         .values({ assetId, ...picture })

@@ -1,4 +1,5 @@
 import type { PictureMatch } from "@/lib/match/find";
+import type { Kind } from "@/lib/match/kind";
 import type { Group } from "./views";
 
 export type Tone = "sure" | "maybe" | "plain";
@@ -19,8 +20,15 @@ function starting(text: string): string {
 export function matchHeadline(match: PictureMatch, project: string): Headline {
   const Project = starting(project);
   const recoloured = "Same shape, different colour.";
+  if (match.of === "picture" && match.kind === "near") {
+    const note = match.recoloured
+      ? "It’s the same picture in another colour. Compare the two."
+      : "It’s in another size or crop. Compare the two.";
+    return { tone: "sure", title: `${Project} has this picture`, note };
+  }
   if (match.kind === "same") {
-    const note = match.recoloured ? recoloured : "The shapes match. Use this one.";
+    const plain = match.of === "icon" ? "The shapes match." : "It’s the same picture.";
+    const note = match.recoloured ? recoloured : `${plain} Use this one.`;
     return { tone: "sure", title: `${Project} already has it`, note };
   }
   if (match.kind === "near") {
@@ -39,7 +47,11 @@ export function matchHeadline(match: PictureMatch, project: string): Headline {
     const note = "This one comes closest. Check it before you add yours.";
     return { tone: "maybe", title: `${Project} may have it`, note };
   }
-  const note = "Check these nearest shapes, or search by name, before you add yours.";
+  const nearest = match.of === "icon" ? "shapes" : "pictures";
+  const note =
+    match.near.length > 0
+      ? `Check these nearest ${nearest}, or search by name, before you add yours.`
+      : "Search by name before you add yours.";
   return { tone: "plain", title: `No clear match in ${project}`, note };
 }
 
@@ -47,10 +59,11 @@ export function pickHeadline(
   copies: number,
   groups: Group[],
   compared: boolean,
+  kind: Kind,
   project: string,
 ): Headline {
   if (copies > 0) {
-    const note = `The same drawing is saved ${copies + 1} times.`;
+    const note = `This ${kind} is saved ${copies + 1} times.`;
     return { tone: "plain", title: plural(copies, "exact copy", "exact copies"), note };
   }
   const alike = groups
@@ -58,10 +71,10 @@ export function pickHeadline(
     .reduce((sum, g) => sum + g.total, 0);
   if (alike > 0) {
     const note = "Pick one on the left to compare.";
-    return { tone: "plain", title: plural(alike, "similar icon"), note };
+    return { tone: "plain", title: plural(alike, `similar ${kind}`), note };
   }
   if (!compared) {
-    const note = "Pigmento couldn’t compare this image with the others. Open it again to retry.";
+    const note = "It may be too plain to compare, or the file couldn’t be read.";
     return { tone: "plain", title: "Not compared", note };
   }
   return {

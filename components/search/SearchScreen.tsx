@@ -5,7 +5,7 @@ import type { Source } from "@/lib/db/schema";
 import { useMeanings, useThumbs } from "@/lib/queries/stock";
 import { svgPicture } from "@/lib/search/picture";
 import { previewUrl } from "@/lib/search/preview";
-import type { Item, Stock } from "@/lib/search/stock";
+import type { Item, Stock, Stocks } from "@/lib/search/stock";
 import { useKeys } from "@/lib/search/useKeys";
 import { usePictureInput } from "@/lib/search/usePictureInput";
 import { type Scene, useSearch } from "@/lib/search/useSearch";
@@ -15,6 +15,7 @@ import type { Wall } from "@/lib/wall/wall";
 import { Bar } from "./Bar";
 import type { Spot } from "./flight";
 import { IconWall } from "./IconWall";
+import { KindTabs } from "./KindTabs";
 import { Matches } from "./Matches";
 import { Panel } from "./Panel";
 import { ThumbUrls } from "./Thumb";
@@ -86,9 +87,9 @@ function originIn(wall: RefObject<Wall | null>, stock: Stock) {
   };
 }
 
-type Props = { source: Source; stock: Stock };
+type Props = { source: Source; stocks: Stocks };
 
-export function SearchScreen({ source, stock }: Props) {
+export function SearchScreen({ source, stocks }: Props) {
   const thumbs = useThumbs(source.id);
   const meanings = useMeanings().data;
   const [columns, setColumns] = useState(8);
@@ -97,17 +98,19 @@ export function SearchScreen({ source, stock }: Props) {
   const wall = useRef<Wall | null>(null);
   const project = shortProject(source.label);
   const context = useMemo(
-    () => ({ stock, meanings: meanings ?? [], columns, project }),
-    [stock, meanings, columns, project],
+    () => ({ stocks, meanings: meanings ?? [], columns, project }),
+    [stocks, meanings, columns, project],
   );
   const search = useSearch(context, source.id);
   const { scene } = search;
+  const stock = stocks[scene.kind];
   const urlOf = useThumbUrls(thumbs.data);
   const { copied, copy } = useCopying(setSpoken);
   const { shown, leaving } = useLingering(scene);
   const origin = useMemo(() => originIn(wall, stock), [stock]);
   const say = useCallback((item: Item) => setSpoken(`${item.name}, ${usesText(item.uses)}`), []);
   const focusField = () => field.current?.focus();
+  const split = stocks.icon.items.length > 0 && stocks.picture.items.length > 0;
   const { over, chooseFile } = usePictureInput((picture) => {
     void search.check(picture);
     focusField();
@@ -128,6 +131,7 @@ export function SearchScreen({ source, stock }: Props) {
           field={field}
           source={source}
           stock={stock}
+          images={stocks.icon.items.length + stocks.picture.items.length}
           scene={scene}
           onType={search.type}
           onFilter={search.toggleFilter}
@@ -135,46 +139,62 @@ export function SearchScreen({ source, stock }: Props) {
         <p className="hidden items-center border-b border-l border-border bg-surface px-6 pb-1 text-2xl font-bold phone:flex">
           pigmento
         </p>
-        <main className="relative overflow-hidden bg-surface">
-          <IconWall
-            wall={wall}
-            project={source.label}
-            items={stock.items}
-            thumbs={thumbs.data}
-            keep={scene.laid.keep}
-            marked={scene.laid.groups ? null : chosen}
-            covered={scene.laid.groups !== null}
-            onPick={(item) => {
-              void search.pick(item);
-              focusField();
-            }}
-            onColumns={setColumns}
-          />
-          <Notice
-            count={stock.items.length}
-            project={project}
-            ready={thumbs.data !== undefined}
-            failed={thumbs.isError}
-          />
-          {shown ? (
-            <Matches
-              scene={shown}
-              leaving={leaving}
-              columns={columns}
-              rowHeight={wall.current?.layout.stepY ?? 1}
-              origin={origin}
-              onChoose={search.choose}
-              onOpen={search.pick}
-              onBack={() => {
-                search.back();
-                focusField();
-              }}
-              onHome={() => {
-                void search.open({ type: "all" });
+        <main className="flex min-h-0 min-w-0 flex-col bg-surface">
+          {split ? (
+            <KindTabs
+              stocks={stocks}
+              shown={scene.kind}
+              found={scene.laid.found}
+              onShow={(kind) => {
+                search.showKind(kind);
+                setSpoken(plural(stocks[kind].items.length, kind));
                 focusField();
               }}
             />
           ) : null}
+          <div className="relative min-h-0 flex-1 overflow-hidden">
+            <IconWall
+              wall={wall}
+              project={source.label}
+              kind={scene.kind}
+              items={stock.items}
+              thumbs={thumbs.data}
+              keep={scene.laid.keep}
+              marked={scene.laid.groups ? null : chosen}
+              covered={scene.laid.groups !== null}
+              onPick={(item) => {
+                void search.pick(item);
+                focusField();
+              }}
+              onColumns={setColumns}
+            />
+            <Notice
+              count={stock.items.length}
+              project={project}
+              ready={thumbs.data !== undefined}
+              failed={thumbs.isError}
+            />
+            {shown ? (
+              <Matches
+                scene={shown}
+                leaving={leaving}
+                columns={columns}
+                rowHeight={wall.current?.layout.stepY ?? 1}
+                origin={origin}
+                onChoose={search.choose}
+                onOpen={search.pick}
+                onBack={() => {
+                  search.back();
+                  focusField();
+                }}
+                onShowKind={search.showKind}
+                onHome={() => {
+                  void search.open({ type: "all" });
+                  focusField();
+                }}
+              />
+            ) : null}
+          </div>
         </main>
         <aside className="relative overflow-hidden border-t border-border bg-sunken phone:border-t-0 phone:border-l">
           <Panel

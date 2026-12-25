@@ -4,7 +4,7 @@ import { type QueryClient, useQuery } from "@tanstack/react-query";
 import type { StockImage, UsageRow } from "@/lib/db/queries/stock";
 import type { Near } from "@/lib/match/find";
 import type { Meaning } from "@/lib/search/stock";
-import { buildStock } from "@/lib/search/stock";
+import { buildStocks } from "@/lib/search/stock";
 import { readThumbs } from "@/lib/wall/thumbs";
 import { ApiError, apiGet } from "./client";
 import { qk } from "./keys";
@@ -12,7 +12,7 @@ import { qk } from "./keys";
 export function useStock(sourceId: number) {
   return useQuery({
     queryKey: qk.stock(sourceId),
-    queryFn: async () => buildStock(await apiGet<StockImage[]>(`/api/stock?sourceId=${sourceId}`)),
+    queryFn: async () => buildStocks(await apiGet<StockImage[]>(`/api/stock?sourceId=${sourceId}`)),
     structuralSharing: false,
   });
 }

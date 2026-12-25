@@ -1,5 +1,7 @@
 import { colourGap, gap } from "./compare";
+import type { Kind } from "./kind";
 import type { KnownIcon } from "./known";
+import { rankScenes, type Scene } from "./scene";
 import type { Shape } from "./shape";
 import { sameWords } from "./words";
 
@@ -8,12 +10,16 @@ const NEAR = 0.11;
 const SHAPE_ALONE = 0.16;
 const SHAPE_AND_NAME = 0.25;
 const KNOWN = 0.3;
-const RECOLOURED = 0.35;
+const RECOLOURED: Record<Kind, number> = { icon: 0.35, picture: 0.07 };
 const NEAR_LIMIT = 300;
+const SAME_PICTURE = 0.97;
+const VERY_LIKE = 0.93;
+const ALIKE = 0.76;
 
 export type VerdictKind = "same" | "near" | "drawn" | "named" | "close" | "none";
 
 export type Verdict = {
+  of: Kind;
   kind: VerdictKind;
   lead: number | null;
   idea: string | null;
@@ -23,8 +29,21 @@ export type Verdict = {
   related: number[];
 };
 
-export type StockShape = { id: number; hash: string; words: string[]; shapes: Shape[] };
-export type Query = { hash: string; words: string[]; shapes: Shape[]; solid: boolean };
+export type StockShape = {
+  id: number;
+  kind: Kind;
+  hash: string;
+  words: string[];
+  shapes: Shape[];
+  scene: Scene | null;
+};
+export type Query = {
+  hash: string;
+  words: string[];
+  shapes: Shape[];
+  scene: Scene | null;
+  solid: boolean;
+};
 export type KnownDrawing = { icon: KnownIcon; shapes: Shape[] };
 
 export function nearest(shapes: Shape[], stock: StockShape[]): [StockShape, number][] {
@@ -69,13 +88,14 @@ export function judge(query: Query, stock: StockShape[], known: KnownDrawing[]):
   const [first, distance] = ranked[0] ?? [undefined, 9];
 
   const answer = (kind: VerdictKind, lead?: StockShape): Verdict => ({
+    of: "icon",
     kind,
     lead: lead?.id ?? null,
     idea: icon?.name ?? null,
     recoloured:
       lead !== undefined &&
       (kind === "same" || kind === "near") &&
-      isRecoloured(query.shapes, lead.shapes),
+      isRecoloured("icon", query.shapes, lead.shapes),
     near: ranked.slice(0, NEAR_LIMIT).map(([s, d]) => [s.id, Number(d.toFixed(4))]),
     named: named.map((s) => s.id),
     related: related.map((s) => s.id),
@@ -97,7 +117,43 @@ export function judge(query: Query, stock: StockShape[], known: KnownDrawing[]):
   return answer("none");
 }
 
-function isRecoloured(a: Shape[], b: Shape[]): boolean {
+function isRecoloured(kind: Kind, a: Shape[], b: Shape[]): boolean {
   const [mine] = a;
-  return mine !== undefined && b.every((theirs) => colourGap(mine, theirs) > RECOLOURED);
+  return mine !== undefined && b.every((theirs) => colourGap(mine, theirs) > RECOLOURED[kind]);
+}
+
+export function nearestPictures(scene: Scene, stock: StockShape[]): [StockShape, number][] {
+  const drawn = stock.flatMap((s) => (s.scene ? [{ picture: s, scene: s.scene }] : []));
+  return rankScenes(scene, drawn).map(([{ picture }, score]) => [picture, 1 - score]);
+}
+
+export function judgePicture(query: Query, stock: StockShape[]): Verdict {
+  const ranked = query.scene ? nearestPictures(query.scene, stock) : [];
+  const [first, away] = ranked[0] ?? [undefined, 1];
+  const answer = (kind: VerdictKind, lead?: StockShape): Verdict => ({
+    of: "picture",
+    kind,
+    lead: lead?.id ?? null,
+    idea: null,
+    recoloured: lead !== undefined && isRecoloured("picture", query.shapes, lead.shapes),
+    near: ranked.slice(0, NEAR_LIMIT).map(([s, d]) => [s.id, Number(d.toFixed(4))]),
+    named: [],
+    related: [],
+  });
+  const copy = stock.find((s) => s.hash === query.hash);
+  if (copy) return answer("same", copy);
+  const whole = first && sameProportions(query.scene, first.scene);
+  if (whole && 1 - away >= SAME_PICTURE && !isRecoloured("picture", query.shapes, first.shapes)) {
+    return answer("same", first);
+  }
+  if (first && 1 - away >= VERY_LIKE) return answer("near", first);
+  const called = stock.find((s) => sameWords(s.words, query.words));
+  if (called) return answer("named", called);
+  if (first && 1 - away >= ALIKE) return answer("close", first);
+  return answer("none");
+}
+
+function sameProportions(a: Scene | null, b: Scene | null): boolean {
+  if (!a || !b) return false;
+  return Math.abs(Math.log((a.width * b.height) / (a.height * b.width))) < 0.06;
 }

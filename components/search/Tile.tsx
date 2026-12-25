@@ -39,6 +39,11 @@ function Label({ text, mark }: { text: string; mark?: string }) {
   );
 }
 
+function faceSize({ kind }: Item, lead: boolean | undefined): string {
+  if (lead) return "size-11 phone:size-20";
+  return kind === "icon" ? "size-12" : "size-16 phone:size-20";
+}
+
 export const Tile = memo(function Tile({ item, mark, lead, chosen, onChoose, onOpen }: Props) {
   const name = /\.svg$/i.test(item.name) ? item.title : item.name;
   return (
@@ -55,7 +60,7 @@ export const Tile = memo(function Tile({ item, mark, lead, chosen, onChoose, onO
         chosen && "bg-sunken inset-ring-2 inset-ring-accent",
       )}
     >
-      <ItemThumb item={item} className={lead ? "size-11 phone:size-20" : "size-12"} />
+      <ItemThumb item={item} className={faceSize(item, lead)} />
       <span
         className={cn(
           "line-clamp-3 text-center text-xs leading-tight text-balance wrap-anywhere",

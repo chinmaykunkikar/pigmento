@@ -6,6 +6,7 @@ import { useUsages } from "@/lib/queries/stock";
 import type { Item } from "@/lib/search/stock";
 import { copiesOf } from "@/lib/search/views";
 import { plural, usesText } from "@/lib/search/wording";
+import { formatBytes } from "@/lib/time";
 import { Key } from "./Matches";
 import type { PanelProps } from "./Panel";
 import { PlanButton } from "./PlanButton";
@@ -32,6 +33,11 @@ export function FileCard({ item, opened, stock, source, copied, onCopy, onOpen }
             </Fragment>
           ))}
         </code>
+        {item.kind === "picture" && item.width && item.height ? (
+          <p className="mt-1.5 text-sm text-text-3 tabular-nums">
+            {item.width} × {item.height}, {formatBytes(item.size)}
+          </p>
+        ) : null}
       </div>
       <div className="sticky bottom-0 z-1 flex gap-1.5 bg-sunken px-5 py-3 phone:px-6 phone:pt-3.5">
         <button

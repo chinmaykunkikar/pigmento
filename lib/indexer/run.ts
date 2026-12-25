@@ -1,6 +1,6 @@
 import { readFile, stat } from "node:fs/promises";
 import { resolve, sep } from "node:path";
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import pLimit from "p-limit";
 import type { Config } from "../config/schema";
 import type { Db } from "../db/client";
@@ -93,7 +93,7 @@ async function runStages(opts: IndexerOptions): Promise<void> {
         .select({ absPath: assets.absPath, size: assets.size, mtime: assets.mtime })
         .from(assets)
         .innerJoin(pictures, eq(pictures.assetId, assets.id))
-        .where(eq(assets.sourceId, sourceId))
+        .where(and(eq(assets.sourceId, sourceId), isNotNull(pictures.kind)))
         .all();
       for (const r of rows) existing.set(r.absPath, { size: r.size, mtime: r.mtime });
     }

@@ -1,10 +1,12 @@
 import type { Near, PictureMatch } from "@/lib/match/find";
+import type { Kind } from "@/lib/match/kind";
 import { fileNameIn, nameParts } from "@/lib/match/words";
 import {
   type Item,
   type Meaning,
   otherStyles,
   type Stock,
+  type Stocks,
   sameMeaning,
   searchNames,
   shareWord,
@@ -31,13 +33,23 @@ export type Laid = {
   groups: Group[] | null;
   first: Item | null;
   count?: number;
+  found?: Record<Kind, number>;
   title?: string;
   mark?: string;
 };
 
 type Draft = { title: string; items: Item[]; lead?: boolean; ranked?: boolean; most?: number };
 
-export type Context = { stock: Stock; meanings: Meaning[]; columns: number; project: string };
+export type Context = { stocks: Stocks; meanings: Meaning[]; columns: number; project: string };
+type Local = Context & { kind: Kind; stock: Stock };
+
+const GAPS: Record<
+  Kind,
+  { same: number; next: number; alike: number; named: number; any: number }
+> = {
+  icon: { same: 0.11, next: 0.35, alike: 0.16, named: 0.35, any: 9 },
+  picture: { same: 0.16, next: 0.3, alike: 0.24, named: 0.45, any: 0.4 },
+};
 
 export function filtered(stock: Stock, key: FilterKey): Item[] {
   return key === "copies" ? stock.repeated : stock.unused;
@@ -63,7 +75,8 @@ function distinct(drafts: Draft[], limit: number): Group[] {
   });
 }
 
-export function layOut(view: View, context: Context): Laid {
+export function layOut(view: View, kind: Kind, shared: Context): Laid {
+  const context: Local = { ...shared, kind, stock: shared.stocks[kind] };
   if (view.type === "all") return { keep: null, groups: null, first: null };
   if (view.type === "filter") {
     const list = filtered(context.stock, view.key);
@@ -76,13 +89,16 @@ export function layOut(view: View, context: Context): Laid {
 
 function layOutSearch(
   { text, within }: Extract<View, { type: "search" }>,
-  { stock, meanings, columns }: Context,
+  { stock, stocks, kind, meanings, columns }: Local,
 ): Laid {
   const among = within ? filtered(stock, within) : stock.items;
   const found = searchNames(text, among);
   const first = found[0] ?? null;
+  const other = kind === "icon" ? "picture" : "icon";
+  const elsewhere = searchNames(text, stocks[other].items).length;
+  const counts = { [kind]: found.length, [other]: elsewhere } as Record<Kind, number>;
   if (found.length > MANY) {
-    return { keep: new Set(found), groups: null, first, count: found.length };
+    return { keep: new Set(found), groups: null, first, count: found.length, found: counts };
   }
   const groups = distinct(
     [
@@ -102,6 +118,7 @@ function layOutSearch(
     groups,
     first: groups[0]?.items[0] ?? null,
     count: found.length,
+    found: counts,
     title: `${found.length > 0 ? "Named" : "Nothing named"} “${text}”${place}`,
     mark: nameParts(fileNameIn(text))[0],
   };
@@ -115,9 +132,10 @@ function known(near: Near, stock: Stock, most: number): Item[] {
 }
 
 function lookAlikes(item: Item, near: Near, stock: Stock): Item[] {
+  const { alike: close, named } = GAPS[item.kind];
   return near.flatMap(([id, gap]) => {
     const other = stock.byId.get(id);
-    const alike = other && (gap <= 0.16 || (gap <= 0.35 && shareWord(item, other)));
+    const alike = other && (gap <= close || (gap <= named && shareWord(item, other)));
     return other && alike ? [other] : [];
   });
 }
@@ -128,7 +146,7 @@ export function copiesOf(item: Item, stock: Stock): Item[] {
 
 function layOutPick(
   { item, near }: Extract<View, { type: "pick" }>,
-  { stock, columns }: Context,
+  { stock, columns }: Local,
 ): Laid {
   const groups = distinct(
     [
@@ -152,7 +170,9 @@ function oneOfEach(items: Item[]): Item[] {
   });
 }
 
-function layOutCheck({ picture, match }: Check, { stock, columns, project }: Context): Laid {
+function layOutCheck({ picture, match }: Check, local: Local): Laid {
+  const { stock, kind: of, columns, project } = local;
+  const gapsFor = GAPS[of];
   const { near, kind } = match;
   const gaps = new Map(near);
   const lead = match.lead === null ? undefined : stock.byId.get(match.lead);
@@ -160,7 +180,10 @@ function layOutCheck({ picture, match }: Check, { stock, columns, project }: Con
   const related = match.related.flatMap((id) => stock.byId.get(id) ?? []);
   const title = picture.name ? `Your picture, ${picture.name}` : "Your picture";
   if (!lead) {
-    const nearest = { title: "Nearest shapes", items: oneOfEach(known(near, stock, 9)) };
+    const nearest = {
+      title: of === "icon" ? "Nearest shapes" : "Nearest pictures",
+      items: oneOfEach(known(near, stock, gapsFor.any)),
+    };
     const groups = distinct(
       [
         { ...nearest, most: columns * 2, ranked: true },
@@ -173,7 +196,7 @@ function layOutCheck({ picture, match }: Check, { stock, columns, project }: Con
   const sure = kind === "same" || kind === "near";
   const closestFirst = (items: Item[]) =>
     [...items].sort((a, b) => (gaps.get(a.id) ?? 9) - (gaps.get(b.id) ?? 9));
-  const same = sure ? known(near, stock, 0.11) : [];
+  const same = sure ? known(near, stock, gapsFor.same) : [];
   const groups = distinct(
     [
       {
@@ -194,7 +217,7 @@ function layOutCheck({ picture, match }: Check, { stock, columns, project }: Con
       },
       {
         title: "Next closest",
-        items: sure ? lookAlikes(lead, near, stock) : oneOfEach(known(near, stock, 0.35)),
+        items: sure ? lookAlikes(lead, near, stock) : oneOfEach(known(near, stock, gapsFor.next)),
         ranked: true,
       },
     ],

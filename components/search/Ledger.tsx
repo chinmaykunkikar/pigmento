@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { Kind } from "@/lib/match/kind";
 import type { Item, Stock } from "@/lib/search/stock";
 import type { FilterKey } from "@/lib/search/views";
 import { plural } from "@/lib/search/wording";
@@ -28,24 +29,24 @@ function rowsFor(key: FilterKey, { copies, unused }: Stock): Row[] {
     .sort((a, b) => b.many - a.many || byName(a.item, b.item));
 }
 
-function headlineFor(key: FilterKey, rows: number, stock: Stock) {
+function headlineFor(key: FilterKey, kind: Kind, rows: number, stock: Stock) {
   if (key === "copies") {
     return {
       tone: "plain" as const,
-      title: `${plural(rows, "drawing")} saved more than once`,
+      title: `${plural(rows, kind)} saved more than once`,
       note: `${plural(stock.repeated.length, "file")} in all. Pick one to see every copy.`,
     };
   }
   return {
     tone: "plain" as const,
-    title: `${plural(rows, "image")} with no reference`,
+    title: `${plural(rows, kind)} with no reference`,
     note: "Pigmento found no mention of these file names in the code. Check before you delete any.",
   };
 }
 
-type Props = { filter: FilterKey; stock: Stock; onOpen: (item: Item) => void };
+type Props = { filter: FilterKey; kind: Kind; stock: Stock; onOpen: (item: Item) => void };
 
-export function Ledger({ filter, stock, onOpen }: Props) {
+export function Ledger({ filter, kind, stock, onOpen }: Props) {
   const [shown, setShown] = useState(BATCH);
   const rows = rowsFor(filter, stock);
   return (
@@ -56,7 +57,7 @@ export function Ledger({ filter, stock, onOpen }: Props) {
       }}
       className="h-full max-h-[52dvh] overflow-auto [scrollbar-color:var(--color-border)_transparent] [scrollbar-width:thin] phone:max-h-none"
     >
-      <Band headline={headlineFor(filter, rows.length, stock)} />
+      <Band headline={headlineFor(filter, kind, rows.length, stock)} />
       <div className="px-3 pt-2 pb-5">
         {rows.slice(0, shown).map(({ item, note }) => (
           <button

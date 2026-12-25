@@ -3,6 +3,7 @@
 import type { RefObject } from "react";
 import { cn } from "@/lib/cn";
 import type { Source } from "@/lib/db/schema";
+import type { Kind } from "@/lib/match/kind";
 import type { Stock } from "@/lib/search/stock";
 import type { Scene } from "@/lib/search/useSearch";
 import { FILTER_LABELS, type FilterKey, filtered } from "@/lib/search/views";
@@ -15,6 +16,7 @@ type Props = {
   field: RefObject<HTMLInputElement | null>;
   source: Source;
   stock: Stock;
+  images: number;
   scene: Scene;
   onType: (text: string) => void;
   onFilter: (key: FilterKey) => void;
@@ -27,7 +29,12 @@ const FILTERS: [FilterKey, string][] = [
 const CHIP =
   "cursor-pointer px-2.5 text-left text-xs leading-tight whitespace-nowrap inset-ring inset-ring-border transition-colors duration-120 hover:bg-sunken focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent full:px-3.5";
 
-export function Bar({ field, source, stock, scene, onType, onFilter }: Props) {
+function placeholderFor(kind: Kind, on: FilterKey | undefined): string {
+  if (on) return `Search the ${FILTER_LABELS[on]}`;
+  return kind === "icon" ? "Type a name or paste an icon" : "Type a name or paste a picture";
+}
+
+export function Bar({ field, source, stock, images, scene, onType, onFilter }: Props) {
   const { view, laid } = scene;
   const total = stock.items.length;
   const plan = useExplorerStore((s) => s.draftPlan);
@@ -39,7 +46,7 @@ export function Bar({ field, source, stock, scene, onType, onFilter }: Props) {
 
   return (
     <header className="flex flex-wrap border-b border-border bg-surface wide:flex-nowrap wide:items-stretch">
-      <ProjectMenu source={source} summary={plural(total, "image")} planned={planned} />
+      <ProjectMenu source={source} summary={plural(images, "image")} planned={planned} />
       <search className="contents">
         <form
           onSubmit={(e) => e.preventDefault()}
@@ -54,7 +61,7 @@ export function Bar({ field, source, stock, scene, onType, onFilter }: Props) {
             autoFocus
             autoComplete="off"
             spellCheck={false}
-            placeholder={on ? `Search the ${FILTER_LABELS[on]}` : "Type a name or paste an icon"}
+            placeholder={placeholderFor(scene.kind, on)}
             aria-label="Type a file name, or paste an icon or SVG code"
             className="h-full min-w-0 flex-1 text-ellipsis bg-transparent text-lg outline-0 placeholder:text-text-3 placeholder:opacity-100"
           />

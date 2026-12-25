@@ -11,7 +11,8 @@ import { deleteMissing } from "@/lib/indexer/delete";
 import { runIndexer } from "@/lib/indexer/run";
 import { gap, packShapes, unpackShapes } from "@/lib/match/compare";
 import { draw } from "@/lib/match/draw";
-import { matchPicture } from "@/lib/match/find";
+import { matchPicture, similarTo } from "@/lib/match/find";
+import { likeness } from "@/lib/match/scene";
 import { createTestDb, seedAsset, seedSource, type TestDb } from "./helpers/test-db";
 
 const fixture = (name: string) => resolve(import.meta.dirname, "fixtures/svg", name);
@@ -91,6 +92,77 @@ describe("checking a picture against the project", () => {
     await expect(matchPicture(t.db, source, Buffer.from("no"), ".png")).rejects.toThrow(
       "unreadable",
     );
+  });
+});
+
+describe("icons and pictures", () => {
+  const scene = (width: number, height: number) =>
+    sharp(
+      Buffer.from(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600" viewBox="0 0 900 600"><defs><linearGradient id="s" x2="0" y2="1"><stop stop-color="#7db3e8"/><stop offset="1" stop-color="#f3d9b0"/></linearGradient></defs><rect width="900" height="600" fill="url(#s)"/><circle cx="650" cy="150" r="70" fill="#fff3c4"/><path d="M0 460 220 210l160 190 140-120 380 260v60H0z" fill="#4c6a58"/><path d="M0 520 300 420l250 90 350-60v150H0z" fill="#2f4638"/></svg>`,
+      ),
+    ).resize(width, height, { fit: "cover", position: "left" });
+
+  it("tells a symbol from a photo, whatever size the file is", async () => {
+    const symbol =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path d="M64 96h384v320H64z"/></svg>';
+    expect((await draw(Buffer.from(symbol), "svg")).kind).toBe("icon");
+    expect((await draw(await scene(900, 600).png().toBuffer(), "png")).kind).toBe("picture");
+    const pasted = sharp(house, { density: 600 }).resize(700, 700).flatten({ background: "#fff" });
+    expect((await draw(await pasted.png().toBuffer(), "png", true)).kind).toBe("icon");
+  });
+
+  it("recognises an icon in a screenshot that isn't square", async () => {
+    const shot = await sharp(house, { density: 300 })
+      .resize(160, 160)
+      .flatten({ background: "#ffffff" })
+      .extend({ top: 60, bottom: 70, left: 90, right: 70, background: "#ffffff" })
+      .png()
+      .toBuffer();
+    const match = await matchPicture(t.db, source, shot, ".png");
+    expect([match.of, nameOf(match.lead)]).toEqual(["icon", "house.svg"]);
+  });
+
+  it("reads a sideways phone photo the right way up", async () => {
+    const upright = await draw(await scene(900, 600).png().toBuffer(), "png");
+    const photo = await scene(900, 600).jpeg().toBuffer();
+    const turned = await sharp(photo).rotate(-90).jpeg().toBuffer();
+    const sideways = await sharp(turned).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+    const read = await draw(sideways, "jpg");
+    expect([read.width, read.height]).toEqual([900, 600]);
+    if (!upright.scene || !read.scene) throw new Error("expected two fingerprints");
+    expect(likeness(upright.scene, read.scene)).toBeGreaterThan(0.95);
+  });
+
+  it("doesn't call a recoloured picture the same picture", async () => {
+    const config = ConfigSchema.parse({ codeRoots: [] });
+    writeFileSync(join(dir, "hero.png"), await scene(900, 600).png().toBuffer());
+    await runIndexer({ db: t.db, source, config, full: false, progressWrite: () => {} });
+    const fresh = getSource(t.db, source.id) as Source;
+    const recoloured = await scene(900, 600).modulate({ hue: 150 }).png().toBuffer();
+    const match = await matchPicture(t.db, fresh, recoloured, ".png");
+    expect([match.kind, match.recoloured]).toEqual(["near", true]);
+    rmSync(join(dir, "hero.png"));
+    await runIndexer({ db: t.db, source, config, full: false, progressWrite: () => {} });
+    source = getSource(t.db, source.id) as Source;
+  });
+
+  it("finds a photo again after it is cropped, resized and compressed", async () => {
+    const config = ConfigSchema.parse({ codeRoots: [] });
+    writeFileSync(join(dir, "hero.png"), await scene(900, 600).png().toBuffer());
+    await runIndexer({ db: t.db, source, config, full: false, progressWrite: () => {} });
+    const fresh = getSource(t.db, source.id) as Source;
+    const crop = await scene(420, 560).jpeg({ quality: 50 }).toBuffer();
+    const match = await matchPicture(t.db, fresh, crop, ".jpg");
+    expect([match.of, match.kind, nameOf(match.lead)]).toEqual(["picture", "near", "hero.png"]);
+    expect(similarTo(t.db, fresh, match.lead ?? 0)).toEqual([]);
+
+    const icon = await matchPicture(t.db, fresh, house, ".svg");
+    expect(icon.of).toBe("icon");
+    expect(icon.near.map(([id]) => nameOf(id))).not.toContain("hero.png");
+    rmSync(join(dir, "hero.png"));
+    await runIndexer({ db: t.db, source, config, full: false, progressWrite: () => {} });
+    source = getSource(t.db, source.id) as Source;
   });
 });
 

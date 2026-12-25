@@ -1,21 +1,28 @@
 import { describe, expect, it } from "vitest";
 import type { StockImage } from "@/lib/db/queries/stock";
-import type { PictureMatch } from "@/lib/match/find";
+import type { Near, PictureMatch } from "@/lib/match/find";
 import { mergeCopies, reviewUnused } from "@/lib/plan/build";
 import { generatePrompt } from "@/lib/plan/prompt";
 import { planAction, planFormatVersion } from "@/lib/plan/schema";
-import { buildStock, type Meaning, sameMeaning, searchNames } from "@/lib/search/stock";
+import {
+  buildStock,
+  buildStocks,
+  type Meaning,
+  sameMeaning,
+  searchNames,
+} from "@/lib/search/stock";
 import { type Context, copiesOf, layOut, MANY } from "@/lib/search/views";
 
 let nextId = 1;
 function image(path: string, more: Partial<StockImage> = {}): StockImage {
   const id = nextId++;
   const rest = { size: 10, width: 24, height: 24, uses: 1, pale: false, across: id, down: 0 };
-  return { id, path, hash: `hash-${id}`, ...rest, ...more };
+  const kind = "icon" as const;
+  return { id, path, kind, hash: `hash-${id}`, ...rest, ...more };
 }
 
 function contextOf(images: StockImage[], meanings: Meaning[] = []): Context {
-  return { stock: buildStock(images), meanings, columns: 8, project: "repo" };
+  return { stocks: buildStocks(images), meanings, columns: 8, project: "repo" };
 }
 
 const names = (items: { name: string }[]) => items.map((i) => i.name);
@@ -59,9 +66,9 @@ describe("laying out a view", () => {
       image("b/gear.svg", { hash: "same" }),
       image("b/gear-outline.svg"),
     ]);
-    const [item] = context.stock.items;
+    const [item] = context.stocks.icon.items;
     if (!item) throw new Error("expected an item");
-    const laid = layOut({ type: "pick", item, near: [] }, context);
+    const laid = layOut({ type: "pick", item, near: [] }, "icon", context);
     expect(laid.groups?.map((g) => [g.title, g.items.map((i) => i.path)])).toEqual([
       ["Exact copies", ["b/gear.svg"]],
       ["Other sizes and styles", ["b/gear-outline.svg"]],
@@ -72,25 +79,26 @@ describe("laying out a view", () => {
     const context = contextOf(
       Array.from({ length: 300 }, (_, i) => image(`app-${i}/index.svg`, { hash: "same" })),
     );
-    const [item] = context.stock.items;
+    const [item] = context.stocks.icon.items;
     if (!item) throw new Error("expected an item");
-    const laid = layOut({ type: "pick", item, near: [] }, context);
+    const laid = layOut({ type: "pick", item, near: [] }, "icon", context);
     expect(laid.groups).toHaveLength(1);
     expect(laid.groups?.[0]).toMatchObject({ total: 299, count: `${MANY} of 299` });
   });
 
   it("keeps a long list on the grid instead of opening tiles", () => {
     const context = contextOf(Array.from({ length: MANY + 1 }, (_, i) => image(`arrow-${i}.svg`)));
-    const laid = layOut({ type: "search", text: "arrow" }, context);
+    const laid = layOut({ type: "search", text: "arrow" }, "icon", context);
     expect(laid.groups).toBeNull();
     expect(laid.keep?.size).toBe(MANY + 1);
   });
 
   it("leads with the matched file, or offers the nearest shapes when nothing matched", () => {
     const context = contextOf([image("home.svg"), image("cloud.svg")]);
-    const [home, cloud] = context.stock.items;
+    const [home, cloud] = context.stocks.icon.items;
     if (!home || !cloud) throw new Error("expected two items");
     const match: PictureMatch = {
+      of: "icon",
       kind: "near",
       lead: home.id,
       idea: null,
@@ -102,16 +110,42 @@ describe("laying out a view", () => {
       named: [],
       related: [],
       pale: false,
+      width: 24,
+      height: 24,
     };
     const picture = { url: "blob:x", name: null };
-    const found = layOut({ type: "check", check: { picture, match } }, context);
+    const found = layOut({ type: "check", check: { picture, match } }, "icon", context);
     expect(found.first).toBe(home);
     expect(found.groups?.[0]).toMatchObject({ title: "In repo", items: [home] });
 
     const unsure = { picture, match: { ...match, kind: "none" as const, lead: null } };
-    const missed = layOut({ type: "check", check: unsure }, context);
+    const missed = layOut({ type: "check", check: unsure }, "icon", context);
     expect(missed.first).toBeNull();
     expect(missed.groups?.[0]).toMatchObject({ title: "Nearest shapes", items: [home, cloud] });
+  });
+});
+
+describe("icons and pictures", () => {
+  const context = contextOf([
+    image("hero.svg"),
+    image("hero.png", { kind: "picture" }),
+    image("hero-mobile.png", { kind: "picture" }),
+  ]);
+  const [hero, mobile] = context.stocks.picture.items;
+
+  it("searches one kind and says how many the other has", () => {
+    const laid = layOut({ type: "search", text: "hero" }, "icon", context);
+    expect(laid.groups?.flatMap((g) => names(g.items))).toEqual(["hero.svg"]);
+    expect(laid.found).toEqual({ icon: 1, picture: 2 });
+  });
+
+  it("keeps a picture's look-alikes and names among pictures", () => {
+    if (!hero || !mobile) throw new Error("expected two pictures");
+    const view = { type: "pick" as const, item: hero, near: [[mobile.id, 0.2]] as Near };
+    const laid = layOut(view, "picture", context);
+    expect(laid.groups?.map((g) => [g.title, names(g.items)])).toEqual([
+      ["Look-alikes", ["hero-mobile.png"]],
+    ]);
   });
 });
 

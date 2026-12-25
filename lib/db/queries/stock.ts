@@ -1,4 +1,5 @@
 import { and, asc, eq, sql } from "drizzle-orm";
+import type { Kind } from "@/lib/match/kind";
 import type { Db } from "../client";
 import { assets, pictures, usages } from "../schema";
 
@@ -11,6 +12,7 @@ export type StockImage = {
   height: number | null;
   uses: number;
   pale: boolean;
+  kind: Kind;
   across: number;
   down: number;
 };
@@ -37,6 +39,7 @@ export function listStock(db: Db, sourceId: number): StockImage[] {
       height: assets.height,
       uses: sql<number>`COALESCE(${used.n}, 0)`,
       pale: sql<boolean>`COALESCE(${pictures.pale}, 0)`.mapWith(Boolean),
+      kind: sql<Kind>`COALESCE(${pictures.kind}, 'icon')`,
       across: sql<number>`COALESCE(${pictures.across}, 9)`,
       down: sql<number>`COALESCE(${pictures.down}, 9)`,
     })
@@ -63,7 +66,9 @@ export function listPackedShapes(db: Db, sourceId: number) {
       id: assets.id,
       hash: assets.contentHash,
       name: assets.name,
+      kind: pictures.kind,
       shapes: pictures.shapes,
+      scene: pictures.scene,
     })
     .from(assets)
     .innerJoin(pictures, eq(pictures.assetId, assets.id))

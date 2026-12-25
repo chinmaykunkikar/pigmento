@@ -2,17 +2,20 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { Kind } from "@/lib/match/kind";
 import { postPicture } from "@/lib/queries/match";
 import { fetchSimilar } from "@/lib/queries/stock";
 import { type Ink, inkOf } from "./ink";
 import type { GivenPicture } from "./picture";
 import { previewUrl } from "./preview";
-import type { Item, Stock } from "./stock";
+import type { Item, Stocks } from "./stock";
 import { type Context, type FilterKey, type Laid, layOut, type View } from "./views";
 
 export type Inks = { mine: Ink; theirs: Ink | null };
 
 export type Scene = {
+  tab: Kind;
+  kind: Kind;
   trail: View[];
   view: View;
   laid: Laid;
@@ -22,7 +25,8 @@ export type Scene = {
 
 const ALL: View = { type: "all" };
 
-function inksFor(view: View, chosen: Item | null): (() => Promise<Inks>) | null {
+function inksFor({ kind, view, chosen }: Settled): (() => Promise<Inks>) | null {
+  if (kind === "picture") return null;
   const inkOfItem = (item: Item) => inkOf(previewUrl(item), item.pale);
   if (view.type === "check") {
     const { picture, match } = view.check;
@@ -37,26 +41,39 @@ function inksFor(view: View, chosen: Item | null): (() => Promise<Inks>) | null 
   return null;
 }
 
-function relink(trail: View[], { byId }: Stock): View[] {
+type Settled = Omit<Scene, "inks">;
+
+function relink(trail: View[], { icon, picture }: Stocks): View[] {
   return trail.flatMap((view): View[] => {
     if (view.type !== "pick") return [view];
-    const item = byId.get(view.item.id);
+    const item = icon.byId.get(view.item.id) ?? picture.byId.get(view.item.id);
     return item ? [{ ...view, item }] : [];
   });
 }
 
-function settle(old: View[], context: Context, held?: number): Omit<Scene, "inks"> {
-  const trail = relink(old, context.stock);
+function kindShown(view: View, kind: Kind): Kind {
+  if (view.type === "pick") return view.item.kind;
+  return view.type === "check" ? view.check.match.of : kind;
+}
+
+function settle(old: View[], wanted: Kind, context: Context, held?: number): Settled {
+  const trail = relink(old, context.stocks);
   const view = trail.at(-1) ?? ALL;
-  const laid = layOut(view, context);
-  const kept = held === undefined ? undefined : context.stock.byId.get(held);
-  return { trail, view, laid, chosen: kept ?? laid.first };
+  const tab = context.stocks[wanted].items.length > 0 ? wanted : firstKind(context.stocks);
+  const kind = kindShown(view, tab);
+  const laid = layOut(view, kind, context);
+  const kept = held === undefined ? undefined : context.stocks[kind].byId.get(held);
+  return { tab, kind, trail, view, laid, chosen: kept ?? laid.first };
 }
 
 function resettle(old: Scene, context: Context): Scene {
-  const next = settle(old.trail, context, old.chosen?.id);
+  const next = settle(old.trail, old.tab, context, old.chosen?.id);
   const same = next.trail.length === old.trail.length && next.chosen?.id === old.chosen?.id;
   return { ...next, inks: same ? old.inks : null };
+}
+
+function firstKind({ icon, picture }: Stocks): Kind {
+  return icon.items.length === 0 && picture.items.length > 0 ? "picture" : "icon";
 }
 
 export function useSearch(context: Context, sourceId: number) {
@@ -67,26 +84,24 @@ export function useSearch(context: Context, sourceId: number) {
   const [problem, setProblem] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [scene, setScene] = useState<Scene>(() => ({
-    trail: [],
-    view: ALL,
-    laid: layOut(ALL, context),
-    chosen: null,
+    ...settle([], firstKind(context.stocks), context),
     inks: null,
   }));
   const current = useRef(scene);
   current.current = scene;
 
-  const present = useCallback(async (trail: View[], held?: Item) => {
+  const present = useCallback(async (trail: View[], held?: Item, wanted?: Kind) => {
     const mine = ++turn.current;
-    const next = settle(trail, latest.current, held?.id);
-    const load = inksFor(next.view, next.chosen);
+    const tab = wanted ?? current.current.tab;
+    const next = settle(trail, tab, latest.current, held?.id);
+    const load = inksFor(next);
     if (!load) {
       setScene({ ...next, inks: null });
       return;
     }
     const inks = await load().catch(() => null);
     if (mine !== turn.current) return;
-    setScene({ ...settle(trail, latest.current, next.chosen?.id), inks });
+    setScene({ ...settle(trail, tab, latest.current, next.chosen?.id), inks });
   }, []);
 
   const open = useCallback(
@@ -117,6 +132,16 @@ export function useSearch(context: Context, sourceId: number) {
       else void open(ALL);
     },
     [open, back],
+  );
+
+  const showKind = useCallback(
+    (kind: Kind) => {
+      const { view } = current.current;
+      setProblem(null);
+      const again: View[] = view.type === "search" ? [{ type: "search", text: view.text }] : [];
+      void present(again, undefined, kind);
+    },
+    [present],
   );
 
   const toggleFilter = useCallback(
@@ -163,7 +188,19 @@ export function useSearch(context: Context, sourceId: number) {
 
   useEffect(() => setScene((old) => resettle(old, context)), [context]);
 
-  return { scene, problem, checking, open, back, type, toggleFilter, pick, choose, check };
+  return {
+    scene,
+    problem,
+    checking,
+    open,
+    back,
+    type,
+    showKind,
+    toggleFilter,
+    pick,
+    choose,
+    check,
+  };
 }
 
 export type Search = ReturnType<typeof useSearch>;

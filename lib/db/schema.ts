@@ -59,6 +59,8 @@ export const pictures = sqliteTable("pictures", {
   thumb: blob("thumb", { mode: "buffer" }).notNull(),
   shapes: blob("shapes", { mode: "buffer" }).notNull(),
   pale: integer("pale", { mode: "boolean" }).notNull(),
+  kind: text("kind", { enum: ["icon", "picture"] }),
+  scene: blob("scene", { mode: "buffer" }),
   across: real("across").notNull().default(0),
   down: real("down").notNull().default(0),
 });

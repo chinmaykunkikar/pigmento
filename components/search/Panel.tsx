@@ -14,6 +14,7 @@ import { FileCard } from "./FileCard";
 import type { Spot } from "./flight";
 import { Ledger } from "./Ledger";
 import { Overlay, STAGE } from "./Overlay";
+import { type Half, SideBySide } from "./SideBySide";
 import { Start } from "./Start";
 import { ItemThumb, Thumb } from "./Thumb";
 
@@ -36,17 +37,26 @@ export function Panel(props: PanelProps) {
   const { scene, stock, onOpen } = props;
   const { view, chosen } = scene;
   if (view.type === "filter") {
-    return <Ledger key={view.key} filter={view.key} stock={stock} onOpen={onOpen} />;
+    return (
+      <Ledger
+        key={`${scene.kind} ${view.key}`}
+        filter={view.key}
+        kind={scene.kind}
+        stock={stock}
+        onOpen={onOpen}
+      />
+    );
   }
   if (view.type === "all" || (view.type === "search" && !chosen)) {
-    return <Start {...props} onChoose={props.onChooseFile} />;
+    return <Start {...props} kind={scene.kind} onChoose={props.onChooseFile} />;
   }
   return <Answer {...props} />;
 }
 
 function Answer(props: PanelProps) {
   const { scene, project, stock, origin } = props;
-  const { view, laid, chosen, inks } = scene;
+  const { kind, view, laid, chosen, inks } = scene;
+  const halves = kind === "picture" ? halvesOf(scene) : [];
   const box = useRef<HTMLElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: each new view starts at the top
   useLayoutEffect(() => {
@@ -65,12 +75,14 @@ function Answer(props: PanelProps) {
             copiesOf(view.item, stock).length,
             laid.groups ?? [],
             view.near !== null,
+            kind,
             project,
           )}
         />
       ) : null}
       {inks ? <Overlay inks={inks} arrival={chosen === laid.first ? "far" : "near"} /> : null}
-      {!inks && chosen ? (
+      {halves.length > 0 ? <SideBySide halves={halves} /> : null}
+      {!inks && chosen && halves.length === 0 ? (
         <Portrait
           key={chosen.id}
           item={chosen}
@@ -80,11 +92,31 @@ function Answer(props: PanelProps) {
       {inks?.theirs && chosen ? <Sides {...props} chosen={chosen} /> : null}
       {chosen ? (
         <FileCard {...props} item={chosen} opened={view.type === "pick" && view.item === chosen} />
-      ) : (
-        <p className="px-5 py-4.5 text-md phone:px-6">Pick one on the left to lay it over yours.</p>
-      )}
+      ) : null}
+      {!chosen && laid.groups?.length ? (
+        <p className="px-5 py-4.5 text-md phone:px-6">
+          Pick one on the left to {kind === "icon" ? "lay it over" : "see it next to"} yours.
+        </p>
+      ) : null}
     </section>
   );
+}
+
+function halfOf(title: string, item: Item): Half {
+  const { name, pale, width, height, size } = item;
+  return { title, name, src: previewUrl(item), pale, width, height, size };
+}
+
+function halvesOf({ view, chosen }: Scene): Half[] {
+  if (view.type === "check") {
+    const { picture, match } = view.check;
+    const { pale, width, height } = match;
+    const name = picture.name ?? "Pasted";
+    const mine = { title: "Yours", name, src: picture.url, pale, width, height };
+    return chosen ? [mine, halfOf("In project", chosen)] : [mine];
+  }
+  if (view.type !== "pick" || !chosen || chosen.id === view.item.id) return [];
+  return [halfOf("Picked", view.item), halfOf("Compared", chosen)];
 }
 
 function Portrait({ item, from }: { item: Item; from: Spot | null }) {
@@ -121,7 +153,11 @@ function Portrait({ item, from }: { item: Item; from: Spot | null }) {
       <Thumb
         src={previewUrl(item)}
         pale={item.pale}
-        className="size-25 phone:size-39 low:phone:size-34 short:phone:size-25"
+        className={
+          item.kind === "icon"
+            ? "size-25 phone:size-39 low:phone:size-34 short:phone:size-25"
+            : "h-32 w-72 phone:h-54 phone:w-88 low:phone:h-46 short:phone:h-32"
+        }
       />
     </div>
   );

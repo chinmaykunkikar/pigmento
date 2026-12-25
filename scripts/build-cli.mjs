@@ -56,18 +56,20 @@ async function buildPage() {
     filter: (path) => path !== resolve(standalone, "node_modules"),
   });
   await cp(resolve(built, "static"), resolve(app, ".next-package/static"), { recursive: true });
-  await vendor(resolve(standalone, "node_modules/.pnpm"), resolve(app, "node_modules"));
+  await copyLinkedPackagesFlat(
+    resolve(standalone, "node_modules/.pnpm"),
+    resolve(app, "node_modules"),
+  );
 }
 
-// npm leaves out symlinks, so pnpm's linked folders are copied flat. sharp and better-sqlite3
-// are built per machine; they resolve from the package's own dependencies instead.
-async function vendor(store, target) {
-  const PER_MACHINE = /^(sharp|better-sqlite3|bindings|file-uri-to-path|detect-libc|semver|@img)$/;
+async function copyLinkedPackagesFlat(store, target) {
+  const INSTALLED_PER_MACHINE =
+    /^(sharp|better-sqlite3|bindings|file-uri-to-path|detect-libc|semver|@img)$/;
   const seen = new Map();
   for (const folder of await readdir(store)) {
     const modules = resolve(store, folder, "node_modules");
     for (const name of await packagesIn(modules)) {
-      if (PER_MACHINE.test(name.split("/")[0])) continue;
+      if (INSTALLED_PER_MACHINE.test(name.split("/")[0])) continue;
       const from = resolve(modules, name);
       if (seen.has(name)) throw new Error(`two versions of ${name}: ${seen.get(name)}, ${from}`);
       seen.set(name, from);
