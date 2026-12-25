@@ -12,38 +12,15 @@ Local-first developer tool that answers one question about a codebase: do we alr
 
 Developers about to add an icon who want to know whether one like it is already in the repo, and the coding agents that add icons for them. Frontend leads cleaning up an icon folder use the same index to find copies and unused files.
 
-### Brand Personality
+### The page
 
-Instrument White: minimal, modern, finished. The chrome is quiet and achromatic; the data is the only color on screen. Emotional goal across a long session: **calm, clear, confident**. A surface opens on one important thing; depth is opt-in, never all on screen at once (the Pika cockpit mistake, corrected). Visual language is a refined modern developer tool, not a warm terminal and not a marketing dashboard.
+One page, approved 2026-12-24: narrow down, pick, compare. `DESIGN.md` is the reference for colour, type, motion, wording and keyboard; read it before changing anything visible. In short:
 
-### Aesthetic Direction
-
-- **Theme scope:** light mode only for MVP. A dark palette may land as a later phase; do not design-double tokens now, but don't encode assumptions that would block it later either.
-- **Minimalism is a hard constraint.** The default state of every surface is calm and sparse. Show the answer, not the instrument panel. Depth, controls, and dense data are opt-in, revealed on intent, never all on screen at once. If a surface feels busy, that is a bug.
-- **Palette** (authoritative in `app/globals.css @theme`): the chrome is achromatic, a pure zinc ramp. Four-level depth stack (`bg #fafafa`, `surface #ffffff`, `sunken #f0f0f1`, `sunken-2 #e4e4e7`) with `hover #f4f4f5` as the universal overlay. Ink in four weights (`text #18181b`, `text-2 #52525b`, `text-3 #71717a`, `text-4 #a1a1aa`). Hairline borders (`border #ececed`, `border-2 #d4d4d8`, `divider #f4f4f5`). R2 pairs hairlines with soft zinc elevation shadows (`shadow-xs/sm/md/lg`); the data's own color is the only chroma.
-- **The accent is ink** `#18181b` (with `accent-hover #09090b`, `accent-bg #e4e4e7`, `accent-text #18181b`, `on-accent #ffffff`). Achromatic, no longer a brand hue. Reserved strictly for: currently-selected items, the single primary action on any given screen, the dot in the pika mark, and focus rings. Never decorative, never a hover-only colour, never on an icon unless it signals selection.
-- **Semantic families, one colour per state.** These stay chromatic because they are signals, not decoration. Each has `base / bg / text` slots, tuned to WCAG AA:
-  - `ok` `#15803d` / `#dcfce7` / `#166534`: success, ready, safe (daemon ready, scan complete, success toast). Never use for selection.
-  - `warn` `#b45309` / `#fef3c7` / `#92400e`: pending, needs attention, stale (DROPPED chip, queued items, stale index). Text/icon on `warn-bg`, never a solid fill.
-  - `danger` `#dc2626` / `#fee2e2` / `#991b1b`: destructive, unused, irreversible (`0 refs`, delete, CANONICAL marker on duplicate groups, errors).
-  - `info` `#2563eb` / `#dbeafe` / `#1e40af`: match / preview / external links / callouts (Match tab highlight, "Preview migration"). Ink = "do this", blue = "look at this".
-- **Surfaces:** hairlines plus soft elevation. Borders do close-range separation (rows, cards); `shadow-*` carries elevation (panels, drawers, popovers above the page). No gradients, no warm or colored shadows.
-- **Type:** Hanken Grotesk for UI and display, DM Mono for paths, hashes, counts, kbd hints, and anything structural. Loaded via `next/font` in `app/layout.tsx`. Balanced scale (body 14px, hero 60px). Per-size line-height, weight, and tracking are wired into `@theme` modifiers (`--text-<size>--line-height` etc.).
-- **Density:** 4px grid everywhere. Calm by default; density is earned inside the data views (grids, reference lists), never forced onto an opening surface.
-- **What it is not:** not a cockpit (no wall of controls, no everything-at-once), not SaaS-marketing filler (editorial confidence only on pushed surfaces), not warm or decorative (no paper texture, no brand-hue accent, no gradients, no emoji, no illustrations).
-
-### Accessibility
-
-**WCAG AA contrast is the baseline.** Every text/icon/border pair must hit 4.5:1 for text and 3:1 for UI components. When introducing any new colour-on-colour combination (accent on accent-bg, warn on warn-bg, text-3 on sunken, etc.) verify contrast before shipping. Keyboard navigation, reduced-motion, and colour-blind-safe duplicate signalling (icon + text always paired with colour) are not hard requirements for MVP but are aligned with the rest of the design philosophy and should be considered on the way in rather than retrofitted.
-
-### Design Principles
-
-1. **Minimalism is a hard constraint.** The default state of every surface is calm and sparse. Show the answer, not the instrument panel. If a surface feels busy, that is a bug, not density done right.
-2. **Progressive disclosure.** A surface opens on the single most important thing. Secondary data, filters, and tools appear on hover, click, or a "go deeper" affordance, never on load.
-3. **Tokens first, brackets last.** Before writing any class that names a colour, size, font, or radius, check whether the token already exists in `@theme`. Add it to `@theme` before using it. Bracket-arbitrary values (`text-[10px]`, `max-w-[360px]`) are reserved for genuinely off-scale one-offs and require a reason.
-4. **The accent is ink.** `--color-accent` (`#18181b`) appears only on selection, single primary action, the dot in the mark, and focus. If you reach for it for emphasis, you have chosen the wrong component or the wrong hierarchy. The named semantic families (`info`, `ok`, `warn`, `danger`) each cover exactly one state; never reach for a semantic colour for decoration. The chrome is achromatic; the only chroma is the data.
-5. **Precomputed, never lazy.** Every UI query reads from indexed DB shape. If a view needs a number that isn't in the schema yet, extend the indexer first, don't compute-at-request-time. This shows up visually as no spinners past initial load.
-6. **Weight the pushed surfaces.** Value is received without asking; the browsable app is the "go deeper" destination. Spend visual confidence on first-run, keep the app quiet.
+- White, soft grey and near-black. The project's own icons are the colour. Orange (`yours`) and blue (`theirs`) belong to the overlay only.
+- Usable before clever. Nothing may cover, move or delay the icon someone is pointing at.
+- Animation runs at 60fps or better, and only when it shows where something came from.
+- Precomputed, never lazy: the indexer stores what a query needs, and the page never draws or hashes an indexed image on request.
+- WCAG AA contrast, visible focus, everything reachable by keyboard, reduced motion respected.
 
 ## Stack (verified 2026-04-22; re-check current before any phase start)
 
@@ -53,16 +30,13 @@ Instrument White: minimal, modern, finished. The chrome is quiet and achromatic;
 - **TypeScript 6.0.3** (no `baseUrl` in tsconfig; `paths` resolve relative to the config file)
 - **React 19.2.5**
 - **Tailwind CSS v4.2.4** (CSS-first config, no JS config file)
-- **Radix Primitives** for Dialog, DropdownMenu, ScrollArea, Slider, ToggleGroup
-- **`cmdk`** for command palette
+- **Radix Primitives** for Dialog, DropdownMenu, ScrollArea
 - **`lucide-react`** for UI chrome icons (NOT for the indexed assets, which are user-owned)
 - **`drizzle-orm` 0.45** + **`drizzle-kit` 0.31** for SQLite access and migrations
 - **`better-sqlite3` 12.9.0** + WAL (driver under Drizzle)
 - **`@tanstack/react-query` v5** for all client-side server state
 - **`zustand` 5** for UI-only client state (selection, toggles, open/closed), not React Context
-- **`sharp` 0.35** (dims, SVG raster, phash), **`xxhash-wasm`** (content hash)
-- **`@tanstack/react-virtual`** (any list > 200 rows)
-- **SQLite FTS5** (search)
+- **`sharp` 0.35** (thumbnails and shape fingerprints), **`xxhash-wasm`** (content hash)
 - **`zod` 4** (config + API validation)
 - **`commander`** (CLI), **`tsx`** (runner), **`jiti`** (TS config loader), **`p-limit`** (bounded concurrency)
 - **Biome 2.4** (lint + format, single tool)
@@ -90,9 +64,7 @@ Do NOT add: Base Web, styled-components, emotion, styletron, CSS Modules, Vanill
 
 ### Tokens live in `app/globals.css` via `@theme`
 
-`app/globals.css` is the single source of truth for every color, font, type-size, radius, shadow, and easing token. Do not duplicate hex values in this doc (it used to mirror them and they drifted). Read `@theme` before naming any value. The R2 system is Instrument White: achromatic zinc chrome, ink accent (`#18181b`), Hanken Grotesk + DM Mono, Balanced type scale (body 14px), soft zinc elevation shadows. Full rationale in `DESIGN.md` § 0 and § 3.
-
-Token families in `@theme`: surfaces (`bg` `surface` `sunken` `sunken-2` `hover`), text (`text` through `text-4`), borders (`border` `border-2` `divider`), ink accent (`accent` `accent-hover` `accent-bg` `accent-text` `on-accent`), semantic (`ok` `warn` `danger` `info`, each with `base` / `-bg` / `-text`), preview (`checker-a/-b` `preview-dark`), fonts (`font-sans` = Hanken Grotesk, `font-mono` = DM Mono, both via `next/font`), type scale (`text-3xs` through `text-hero`), radius (`rounded-xs/sm/md/lg`, plus built-in `rounded-full`), shadows (`shadow-xs/sm/md/lg` plus the functional `shadow-drawer/-floating/-tile-selected`), easing (`ease-out-quart/-quint/-expo`).
+`app/globals.css` is the single source of truth for every colour, font, type size, shadow, breakpoint and easing. Read `@theme` before naming any value, and don't copy hex values into docs.
 
 Tokens auto-generate utilities: `bg-surface`, `text-accent`, `border-border`, `font-mono`, `text-base`, `rounded-sm`.
 
@@ -129,58 +101,10 @@ Only reach for `h-[37px]` when the value is genuinely off the 4px grid (almost n
 
 Old `bg-[--x]` syntax is gone. Parens for CSS var references, brackets for literals + inline prop-setting.
 
-### Hairlines + soft elevation
-
-- `border-b border-border` between regions (rows, cards) for close-range separation
-- `shadow-xs/sm/md/lg` for elevation (panels, drawers, popovers sitting above the page); neutral zinc shadows only, never warm or colored
-- No gradients
-
-### Fixed chrome dimensions
-
-| Surface | px | utility |
-|---|---|---|
-| Toolbar | 44 | `h-11` |
-| StatusBar | 24 | `h-6` |
-| Sidebar | 260 | `w-65` |
-| DetailDrawer | 400 | `w-100` |
-| PlanDrawer | 380 | `w-95` |
-| MatchFinder left | 440 | `w-110` |
-| AssetPreview panel | 200 | `h-50` |
-| Tile min | 100 | `h-25` |
-
-Never override. If a design looks cramped, the design is wrong and we escalate, not pad.
-
-### The accent rule
-
-`--color-accent` (`#18181b`, ink) appears ONLY on:
-1. Currently selected items (tile outline, tree row left bar, tab underline)
-2. Primary action buttons (one per screen), fill with `bg-accent` + `text-on-accent` (white)
-3. Focus rings
-4. The dot in the pika mark and source-indicator dots
-
-Never as decoration. Never as a hover color (use `accent-hover` for hover/pressed of accent-filled elements). Never on an icon unless it's indicating selection.
-
-For selected rows/tiles where a full ink fill is too heavy, use `bg-accent-bg` + `text-accent-text` for a tinted selection state plus an ink edge.
-
-The accent is ink, so it never competes with the data. It is the only "do this / you are here" signal. Other named families cover other meanings, never overlap:
-- `info` (blue): observe/preview/links: Match tab, "Preview migration", external link icons. Ink = "do this", blue = "look at this".
-- `ok`: success/ready (daemon ready, scan done). Never for selection.
-- `warn`: pending/stale (DROPPED chip, stale index). Text/icon on `warn-bg`, never solid fill.
-- `danger`: destructive/unused (`0 refs` chip, delete actions, CANONICAL marker).
-
-### Typography
-
-- UI and display: `font-sans` (Hanken Grotesk)
-- Paths, hashes, counts, code, kbd hints: `font-mono` (DM Mono)
-- Both loaded via `next/font` in `app/layout.tsx`; `@theme` references `--font-hanken` / `--font-dm-mono`
-- Numeric columns: add `tabular-nums` for alignment
-- Balanced size scale from `@theme` (body `text-base` 14px, up to `text-3xl` 40px and `text-hero` 60px for pushed surfaces). Always use these tokens, never arbitrary brackets.
-
 ### Icons (UI chrome)
 
-- Import from `lucide-react` per-icon for tree-shaking: `import { Search, Folder } from "lucide-react"`
-- Default size on Lucide icons: `<Search size={14} strokeWidth={1.5} />`
-- Lucide is for OUR chrome (toolbar, tree, actions). The indexed user assets are rendered via `/api/preview/:id`, never imported.
+- Export the Lucide icons the chrome uses from `components/icons.tsx`.
+- Lucide is for OUR chrome. The indexed user assets are rendered via `/api/preview/:id`, never imported.
 
 ## Architecture boundaries (do not cross)
 
@@ -196,10 +120,10 @@ Indexer (lib/indexer/, scripts/pigmento.ts)
 
 - **UI imports from `lib/db/` and `lib/indexer/` are type-only** (`import type`). Runtime data flows exclusively via TanStack Query → `app/api/**`.
 - **Only the indexer scans the source tree.** API handlers may `stat` a path to validate it, and serve a single asset via `/api/preview/:id`; none of them walk directories.
-- **One writer:** the indexer (assets, usages, clusters, fts, `index_runs`), plus `POST /api/sources` for the source row. Nothing changes images in the user's repo; cleanup plans live in the browser and leave it as text. Pigmento writes only two things into a repo: `pigmento init` adds its own block to `CLAUDE.md` / `AGENTS.md`, and the CLI and MCP server keep their index in `data/`.
+- **One writer:** the indexer (assets, pictures, usages, `index_runs`), plus `POST /api/sources` for the source row. Nothing changes images in the user's repo; cleanup plans live in the browser and leave it as text. Pigmento writes only two things into a repo: `pigmento init` adds its own block to `CLAUDE.md` / `AGENTS.md`, and the CLI and MCP server keep their index in `data/`.
 - **Cross-process exclusion lives in SQLite.** The `index_runs` partial unique index is the lock; the in-process `globalThis` registry holds live handles only. Never add a JS-only guard for something a second process can race.
 - **Every UI-facing query must hit an index.** Drizzle gives you type-safe query builders; if the compiled SQL has an unindexed scan on a >1k-row table, it's a bug.
-- **Any list > 200 rows is virtualized** with `@tanstack/react-virtual`.
+- **Never mount hundreds of rows at once.** The wall is a canvas, tiles stop at 160, and long lists add 24 rows at a time as you scroll.
 
 ## Data layer (Drizzle)
 
@@ -207,7 +131,7 @@ Indexer (lib/indexer/, scripts/pigmento.ts)
 - Migrations generated with `pnpm db:generate`, applied with `pnpm db:migrate`.
 - Queries live in `lib/db/queries/{domain}.ts`. One exported function per use case. Never compose queries inline inside route handlers.
 - Connection singleton at `lib/db/client.ts`: `drizzle(new Database(dbPath), { schema })` + `PRAGMA journal_mode = WAL`.
-- Prefer Drizzle's query API (`db.query.assets.findMany({...})`) over raw SQL. Drop to raw `sql\`...\`` only for FTS5 (not supported natively by Drizzle) and for `PRAGMA`.
+- Prefer Drizzle's query API (`db.query.assets.findMany({...})`) over raw SQL. Drop to raw `sql\`...\`` only for `PRAGMA` and for expressions the builder lacks.
 - Transactions: `db.transaction((tx) => { ... })`. Always wrap bulk writes.
 
 ## Data fetching (TanStack Query)
@@ -217,10 +141,8 @@ Indexer (lib/indexer/, scripts/pigmento.ts)
   ```ts
   export const qk = {
     sources: ["sources"] as const,
-    tree: (sourceId: number) => ["tree", sourceId] as const,
-    folder: (path: string) => ["folder", path] as const,
-    asset: (id: number) => ["asset", id] as const,
-    usages: (id: number) => ["asset", id, "usages"] as const,
+    stock: (sourceId: number) => ["stock", sourceId] as const,
+    similar: (assetId: number) => ["asset", assetId, "similar"] as const,
   };
   ```
 - One `use*()` hook per query, colocated with the component that first consumes it, then promoted to `lib/queries/` if reused.
@@ -228,9 +150,9 @@ Indexer (lib/indexer/, scripts/pigmento.ts)
 - Never call `fetch` directly in components. Always through a `useQuery`/`useMutation` wrapper.
 - `staleTime` defaults to `Infinity` for index data (it only changes when the indexer runs); `/api/status` is SSE, not polled.
 
-## UI state (zustand)
+## UI state
 
-Client-only state (selected view, drawer open, bounding-boxes toggle, filters, search string) lives in `useExplorerStore` (`lib/store.ts`). Persist via zustand's `persist` middleware to `localStorage` under key `pigmento:ui`. Exclude transient state (current hover, active keystroke) from persistence.
+`useExplorerStore` (`lib/store.ts`) keeps what survives a reload: the selected project and the draft cleanup plan, in `localStorage` under `pigmento:ui`. What is on screen (the trail of views, the chosen image, the overlay) lives in `lib/search/useSearch.ts` and is never saved. Every async step there checks `turn`, so an older answer can't replace a newer one.
 
 ## "Add source" UX
 
@@ -248,21 +170,24 @@ app/
   layout.tsx        Root HTML + fonts; wraps every route in <Shell> chrome
   providers.tsx     "use client" — QueryClientProvider
   globals.css       Tailwind @import + @theme tokens
-  page.tsx          The whole app: grid or match
+  page.tsx          Loads the project's images, renders SearchScreen
   api/**            Route handlers, zod-validated
 components/
-  Shell.tsx (shared chrome + gating), Toolbar.tsx, CommandPalette.tsx, ShortcutLayer.tsx
-  actions/ brand/ tree/ grid/ detail/ match/ plan/ empty/ indexing/ primitives/
+  Shell.tsx         Decides between first run, indexing and the page
+  search/           The page: bar, wall, matches, overlay, panel
+  empty/ indexing/ plan/ brand/ primitives/
 lib/
-  hooks/            useSelectedSource, useDebounce, useHotkeys, useMediaQuery
+  search/           Names, groups, views, wording, keyboard, picture input
+  wall/             Canvas grid: layout, hover zoom, thumbnails
+  hooks/            useSelectedSource
   config/           zod schema + jiti loader
   db/
     schema.ts       Drizzle table definitions
     client.ts       Singleton + WAL
     queries/        Per-domain query functions
     migrations/     Generated by drizzle-kit
-  indexer/          scan, hash, phash, meta, svg, color, usage, cluster-hash, fts
-  match/            signature, find
+  indexer/          scan, hash, pictures, arrange, usage
+  match/            draw, shape, compare, known icons, verdict, find
   mcp/              stdio server, find_similar_asset, init block
   plan/             schema, build, prompt, export
   queries/          TanStack query key factory + shared hooks
@@ -274,7 +199,7 @@ data/               sqlite + uploads (gitignored)
 pigmento.config.ts
 ```
 
-**Navigation model.** One route, `/`. `store.imagesView` switches between grid and match. `layout.tsx` mounts `<Shell>` once (sidebar, toolbar, drawers, source and index gating).
+**Matching.** `lib/match` is the only matcher; the page, `pigmento match` and the MCP tool all go through `matchPicture`. A picture is drawn at 96px, turned into a shape fingerprint, ranked against the stored ones, and named with the help of `known.json` (Lucide and Phosphor drawings and tags, rebuilt with `node scripts/build-known.mjs`). The limits are at the top of `verdict.ts`. If you change `shape.ts` or `compare.ts`, stored fingerprints no longer match: add a migration that clears `pictures` and `last_indexed_at`.
 
 ## Commands
 
@@ -330,7 +255,7 @@ pigmento.config.ts
 2. `pnpm dev` renders; manually walk the affected screens
 3. For DB changes: `pnpm db:studio` and verify counts/indexes, or `sqlite3 data/pika.db`
 4. For indexer changes: `pnpm pigmento index --full` against a real repo
-5. Pixel check: chrome heights match tokens; accent only on selection/primary/focus
+5. Visual check against `DESIGN.md`, including a phone width and keyboard only
 
 ## Git workflow (PRs, not direct pushes)
 
@@ -345,12 +270,12 @@ pigmento.config.ts
 
 - Push directly to `master` — open a PR instead (see Git workflow above)
 - Start a dev server unprompted (from `~/.claude/rules/workflow-guardrails.md`)
-- Install a component library other than Radix Primitives + cmdk + lucide-react
+- Install a component library other than Radix Primitives + lucide-react
 - Add CSS-in-JS runtime libraries
 - Add ESLint or Prettier (we use Biome)
 - Write `style={{}}` inline except in test/sandbox files
 - Bypass the API layer from UI code
-- Bypass Drizzle by hand-writing SQL strings (except for FTS5 / `PRAGMA`)
+- Bypass Drizzle by hand-writing SQL strings (except for `PRAGMA`)
 - Hash or rasterize indexed images at request time; the indexer stores what a query needs
 - Add a `tailwind.config.js` — v4 config lives in CSS via `@theme`
 - Use em-dashes

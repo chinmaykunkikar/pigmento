@@ -2,10 +2,9 @@ import { readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, resolve, sep } from "node:path";
 import type { Db } from "@/lib/db/client";
-import type { MatchBuckets } from "@/lib/db/queries/matches";
 import type { Source } from "@/lib/db/schema";
 import { isAllowedExt } from "@/lib/match/ext";
-import { MAX_MATCH_BYTES, matchFile } from "@/lib/match/find";
+import { MAX_MATCH_BYTES, PictureProblem, rankMatches } from "@/lib/match/find";
 import { err, ok } from "./envelope";
 import { realpathOrSelf } from "./repo";
 
@@ -38,8 +37,20 @@ export async function findSimilarAsset(
     );
   }
   const buf = await readFile(abs);
-  const { buckets } = await matchFile(db, source.id, buf, basename(abs));
-  return ok({ matches: mergeTopN(buckets, topN) });
+  try {
+    return ok(await rankMatches(db, source, buf, basename(abs), topN));
+  } catch (e) {
+    if (e instanceof PictureProblem) return problem(e);
+    throw e;
+  }
+}
+
+function problem({ problem: code }: PictureProblem) {
+  if (code === "empty-project") {
+    return err("not_indexed", "the index has no images", "run `pigmento index`, then retry");
+  }
+  const what = code === "blank" ? "the image is blank" : "the file could not be read as an image";
+  return err("invalid_input", what, "check the file, or pass another one");
 }
 
 // realpath the input and the roots so a symlink under the repo pointing outside is
@@ -59,34 +70,6 @@ function safePath(input: string, sourceRoot: string): string | null {
 
 function underAny(p: string, roots: string[]): boolean {
   return roots.some((r) => p === r || p.startsWith(r + sep));
-}
-
-type Similar = { relPath: string; name: string; score: number; via: string; usageCount: number };
-
-function mergeTopN(b: MatchBuckets, topN: number): Similar[] {
-  const byId = new Map<number, Similar>();
-  const add = (
-    m: { assetId: number; name: string; relPath: string; usageCount: number },
-    score: number,
-    via: string,
-  ) => {
-    const cur = byId.get(m.assetId);
-    if (!cur || score > cur.score) {
-      byId.set(m.assetId, {
-        relPath: m.relPath,
-        name: m.name,
-        score,
-        via,
-        usageCount: m.usageCount,
-      });
-    }
-  };
-  for (const m of b.exact) add(m, 1, "exact");
-  for (const m of b.near) add(m, m.pct / 100, "phash");
-  for (const m of b.name) add(m, m.score, "name");
-  return [...byId.values()]
-    .sort((a, z) => z.score - a.score || (a.relPath < z.relPath ? -1 : 1))
-    .slice(0, topN);
 }
 
 function clamp(n: number, lo: number, hi: number): number {

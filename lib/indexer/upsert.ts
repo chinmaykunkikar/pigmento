@@ -17,15 +17,6 @@ const EXCLUDED_SET = {
   relPath: sql`excluded.rel_path`,
   name: sql`excluded.name`,
   ext: sql`excluded.ext`,
-  phash: sql`excluded.phash`,
-  phashPopcount: sql`excluded.phash_popcount`,
-  viewBox: sql`excluded.view_box`,
-  pathsCount: sql`excluded.paths_count`,
-  commandsCount: sql`excluded.commands_count`,
-  hasFill: sql`excluded.has_fill`,
-  strokeWidths: sql`excluded.stroke_widths`,
-  literalColors: sql`excluded.literal_colors`,
-  dominantColor: sql`excluded.dominant_color`,
 };
 
 export function bulkUpsert(db: Db, values: NewAsset[]): number {

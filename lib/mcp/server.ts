@@ -101,7 +101,7 @@ export function buildServer(): McpServer {
     "find_similar_asset",
     {
       title: "Find similar asset",
-      description: `Find indexed assets similar to an image file (same content, look-alike, or shared name). ${FIRST_CALL}`,
+      description: `Find out whether the repo already has an icon or image like this one. Returns a verdict (same, near, drawn, named, close, none) and the closest files, best first. ${FIRST_CALL}`,
       inputSchema: {
         path: z.string().describe("path to an image file inside the repo or OS temp dir"),
         topN: z.number().int().min(1).max(50).optional().describe("max results (default 10)"),

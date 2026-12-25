@@ -1,0 +1,238 @@
+"use client";
+
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Source } from "@/lib/db/schema";
+import { useMeanings, useThumbs } from "@/lib/queries/stock";
+import { svgPicture } from "@/lib/search/picture";
+import { previewUrl } from "@/lib/search/preview";
+import type { Item, Stock } from "@/lib/search/stock";
+import { useKeys } from "@/lib/search/useKeys";
+import { usePictureInput } from "@/lib/search/usePictureInput";
+import { type Scene, useSearch } from "@/lib/search/useSearch";
+import { matchHeadline, plural, shortProject, usesText } from "@/lib/search/wording";
+import type { Thumbs } from "@/lib/wall/thumbs";
+import type { Wall } from "@/lib/wall/wall";
+import { Bar } from "./Bar";
+import type { Spot } from "./flight";
+import { IconWall } from "./IconWall";
+import { Matches } from "./Matches";
+import { Panel } from "./Panel";
+import { ThumbUrls } from "./Thumb";
+
+const LEAVING_MS = 120;
+const COPIED_MS = 1400;
+
+function useThumbUrls(thumbs: Thumbs | undefined): (item: Item) => string {
+  const { urlOf, forget } = useMemo(() => {
+    const urls = new Map<number, string>();
+    return {
+      urlOf(item: Item) {
+        const blob = thumbs?.blobs.get(item.id);
+        if (!blob) return previewUrl(item);
+        const url = urls.get(item.id) ?? URL.createObjectURL(blob);
+        urls.set(item.id, url);
+        return url;
+      },
+      forget() {
+        for (const url of urls.values()) URL.revokeObjectURL(url);
+        urls.clear();
+      },
+    };
+  }, [thumbs]);
+  useEffect(() => forget, [forget]);
+  return urlOf;
+}
+
+function useLingering(scene: Scene): { shown: Scene | null; leaving: boolean } {
+  const [last, setLast] = useState<Scene | null>(null);
+  const open = scene.laid.groups !== null;
+  useEffect(() => {
+    if (open) {
+      setLast(scene);
+      return;
+    }
+    const timer = setTimeout(() => setLast(null), LEAVING_MS);
+    return () => clearTimeout(timer);
+  }, [open, scene]);
+  return { shown: open ? scene : last, leaving: !open };
+}
+
+function useCopying(say: (text: string) => void) {
+  const [copied, setCopied] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const copy = useCallback(
+    async (item: Item) => {
+      const done = await navigator.clipboard.writeText(item.path).then(
+        () => "Copied",
+        () => "Copy failed",
+      );
+      setCopied(done);
+      say(`${done} ${item.path}`);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setCopied(null), COPIED_MS);
+    },
+    [say],
+  );
+  return { copied, copy };
+}
+
+function originIn(wall: RefObject<Wall | null>, stock: Stock) {
+  return (id: number): Spot | null => {
+    const item = stock.byId.get(id);
+    const grid = document.getElementById("wall")?.getBoundingClientRect();
+    if (!item || !grid || !wall.current) return null;
+    const { x, y, size } = wall.current.layout;
+    return { x: grid.left + (x[item.index] ?? 0), y: grid.top + (y[item.index] ?? 0), size };
+  };
+}
+
+type Props = { source: Source; stock: Stock };
+
+export function SearchScreen({ source, stock }: Props) {
+  const thumbs = useThumbs(source.id);
+  const meanings = useMeanings().data;
+  const [columns, setColumns] = useState(8);
+  const [spoken, setSpoken] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+  const wall = useRef<Wall | null>(null);
+  const project = shortProject(source.label);
+  const context = useMemo(
+    () => ({ stock, meanings: meanings ?? [], columns, project }),
+    [stock, meanings, columns, project],
+  );
+  const search = useSearch(context, source.id);
+  const { scene } = search;
+  const urlOf = useThumbUrls(thumbs.data);
+  const { copied, copy } = useCopying(setSpoken);
+  const { shown, leaving } = useLingering(scene);
+  const origin = useMemo(() => originIn(wall, stock), [stock]);
+  const say = useCallback((item: Item) => setSpoken(`${item.name}, ${usesText(item.uses)}`), []);
+  const focusField = () => field.current?.focus();
+  const { over, chooseFile } = usePictureInput((picture) => {
+    void search.check(picture);
+    focusField();
+  });
+  useKeys({ field, wall, stock, search, copy, say });
+
+  const { view, chosen } = scene;
+  useEffect(() => {
+    if (view.type !== "check") return;
+    const headline = matchHeadline(view.check.match, project).title;
+    setSpoken(chosen ? `${headline}. ${chosen.path}. Press Enter to copy the path.` : headline);
+  }, [view, chosen, project]);
+
+  return (
+    <ThumbUrls value={urlOf}>
+      <div className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] phone:grid-cols-[minmax(0,1fr)_21.25rem] phone:grid-rows-[auto_minmax(0,1fr)] wide:grid-cols-[minmax(0,1fr)_22.5rem] wide:grid-rows-[4rem_minmax(0,1fr)] full:grid-cols-[minmax(0,1fr)_25rem]">
+        <Bar
+          field={field}
+          source={source}
+          stock={stock}
+          scene={scene}
+          onType={search.type}
+          onFilter={search.toggleFilter}
+        />
+        <p className="hidden items-center border-b border-l border-border bg-surface px-6 pb-1 text-2xl font-bold phone:flex">
+          pigmento
+        </p>
+        <main className="relative overflow-hidden bg-surface">
+          <IconWall
+            wall={wall}
+            project={source.label}
+            items={stock.items}
+            thumbs={thumbs.data}
+            keep={scene.laid.keep}
+            marked={scene.laid.groups ? null : chosen}
+            covered={scene.laid.groups !== null}
+            onPick={(item) => {
+              void search.pick(item);
+              focusField();
+            }}
+            onColumns={setColumns}
+          />
+          <Notice
+            count={stock.items.length}
+            project={project}
+            ready={thumbs.data !== undefined}
+            failed={thumbs.isError}
+          />
+          {shown ? (
+            <Matches
+              scene={shown}
+              leaving={leaving}
+              columns={columns}
+              rowHeight={wall.current?.layout.stepY ?? 1}
+              origin={origin}
+              onChoose={search.choose}
+              onOpen={search.pick}
+              onBack={() => {
+                search.back();
+                focusField();
+              }}
+              onHome={() => {
+                void search.open({ type: "all" });
+                focusField();
+              }}
+            />
+          ) : null}
+        </main>
+        <aside className="relative overflow-hidden border-t border-border bg-sunken phone:border-t-0 phone:border-l">
+          <Panel
+            scene={scene}
+            stock={stock}
+            source={source}
+            project={project}
+            problem={search.problem}
+            checking={search.checking}
+            copied={copied}
+            origin={origin}
+            onCopy={() => chosen && copy(chosen)}
+            onOpen={search.pick}
+            onChooseFile={chooseFile}
+            onSample={({ name, svg }) => {
+              void search.check(svgPicture(svg, name));
+              focusField();
+            }}
+          />
+        </aside>
+        {over ? <DropHere /> : null}
+        <p role="status" className="sr-only">
+          {spoken}
+        </p>
+      </div>
+    </ThumbUrls>
+  );
+}
+
+type NoticeProps = { count: number; project: string; ready: boolean; failed: boolean };
+
+function Notice({ count, project, ready, failed }: NoticeProps) {
+  let text: string | null = null;
+  if (count === 0) {
+    text = `No images in ${project} yet. Pigmento looks for SVG, PNG, JPG, WebP and GIF files.`;
+  } else if (failed) {
+    text = "The images couldn’t be loaded. Check that Pigmento is still running, then reload.";
+  } else if (!ready) {
+    text = `Loading ${plural(count, "image")}…`;
+  }
+  if (!text) return null;
+  return (
+    <p
+      role="status"
+      className="absolute inset-x-5 top-4.5 max-w-[44ch] animate-[appear_160ms_300ms_both] text-lg text-pretty"
+    >
+      {text}
+    </p>
+  );
+}
+
+function DropHere() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 z-30 flex animate-appear items-center justify-center bg-sunken-2/90"
+    >
+      <p className="text-hero font-bold">Drop it</p>
+    </div>
+  );
+}

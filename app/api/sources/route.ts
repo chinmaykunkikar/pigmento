@@ -4,7 +4,7 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/response";
 import { loadConfig } from "@/lib/config/load";
 import { getDb } from "@/lib/db/client";
-import { addSource, listSourcesWithMeta } from "@/lib/db/queries/sources";
+import { addSource, listSources } from "@/lib/db/queries/sources";
 import { startIndexerRun } from "@/lib/indexer/run";
 import { RunActiveError } from "@/lib/indexer/run-registry";
 
@@ -15,7 +15,7 @@ const AddBody = z.object({
 
 export async function GET() {
   const db = getDb();
-  const sources = listSourcesWithMeta(db);
+  const sources = listSources(db);
   return ok(sources);
 }
 

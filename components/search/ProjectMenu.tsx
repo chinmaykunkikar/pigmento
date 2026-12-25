@@ -1,0 +1,101 @@
+"use client";
+
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { type ReactNode, useState } from "react";
+import type { Source } from "@/lib/db/schema";
+import { useReindex } from "@/lib/queries/reindex";
+import { useSources } from "@/lib/queries/sources";
+import { useExplorerStore } from "@/lib/store";
+import { relativeTime } from "@/lib/time";
+import { AddSourceDialog } from "../empty/AddSourceDialog";
+import { ChevronDown } from "../icons";
+
+type Props = { source: Source; summary: string; planned: number };
+
+const ITEM =
+  "flex cursor-pointer items-baseline gap-4 px-3 py-2 text-base outline-none data-[highlighted]:bg-sunken data-[disabled]:cursor-default data-[disabled]:text-text-3";
+
+export function ProjectMenu({ source, summary, planned }: Props) {
+  const [adding, setAdding] = useState(false);
+  const [open, setOpen] = useState(false);
+  const sources = useSources().data ?? [];
+  const select = useExplorerStore((s) => s.setSelectedSource);
+  const openPlan = useExplorerStore((s) => s.setPlanDrawerOpen);
+  const reindex = useReindex(source.id);
+  const indexed = source.lastIndexedAt ? relativeTime(source.lastIndexedAt) : "";
+
+  return (
+    <>
+      <DropdownMenu.Root open={open} onOpenChange={setOpen}>
+        <DropdownMenu.Trigger
+          title={source.root}
+          className="group order-1 flex h-14 min-w-0 flex-1 cursor-pointer items-center gap-2 pr-2 pl-5 text-left leading-tight hover:bg-sunken wide:h-auto wide:max-w-60 wide:flex-none wide:pr-4"
+        >
+          <span className="min-w-0">
+            <strong className="block truncate text-xl font-bold">{source.label}</strong>
+            <span className="block truncate text-xs tabular-nums">{summary}</span>
+          </span>
+          <ChevronDown
+            size={14}
+            strokeWidth={2.25}
+            className="flex-none text-text-3 group-hover:text-text"
+          />
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content
+            align="start"
+            sideOffset={1}
+            className="z-40 w-80 animate-appear border border-border bg-surface py-1.5 shadow-drawer"
+          >
+            <DropdownMenu.RadioGroup
+              value={String(source.id)}
+              onValueChange={(id) => select(Number(id))}
+            >
+              {sources.map((s) => (
+                <DropdownMenu.RadioItem key={s.id} value={String(s.id)} className={ITEM}>
+                  <span className="min-w-0 truncate font-semibold">{s.label}</span>
+                  <DropdownMenu.ItemIndicator className="ml-auto text-xs text-text-3">
+                    Open
+                  </DropdownMenu.ItemIndicator>
+                </DropdownMenu.RadioItem>
+              ))}
+            </DropdownMenu.RadioGroup>
+            <DropdownMenu.Separator className="my-1.5 h-px bg-border" />
+            <Action label="Add a project…" onSelect={() => setAdding(true)} />
+            <Action
+              label={reindex.isPending ? "Checking…" : "Check for new files"}
+              note={reindex.error?.message ?? indexed}
+              disabled={reindex.isPending}
+              onSelect={(e) => {
+                e.preventDefault();
+                reindex.mutate(undefined, { onSuccess: () => setOpen(false) });
+              }}
+            />
+            <Action
+              label="Cleanup plan"
+              note={planned > 0 ? String(planned) : "Empty"}
+              onSelect={() => openPlan(true)}
+            />
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+      <AddSourceDialog open={adding} onOpenChange={setAdding} onAdded={select} />
+    </>
+  );
+}
+
+type ActionProps = {
+  label: ReactNode;
+  note?: string;
+  disabled?: boolean;
+  onSelect: (event: Event) => void;
+};
+
+function Action({ label, note, disabled, onSelect }: ActionProps) {
+  return (
+    <DropdownMenu.Item disabled={disabled} onSelect={onSelect} className={ITEM}>
+      {label}
+      <span className="ml-auto text-xs text-text-3 tabular-nums">{note}</span>
+    </DropdownMenu.Item>
+  );
+}

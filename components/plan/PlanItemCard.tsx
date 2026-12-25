@@ -79,7 +79,7 @@ function KindChip({ kind }: { kind: PlanAction["kind"] }) {
   return (
     <span
       className={cn(
-        "rounded-xs px-1.5 py-0.5 font-mono text-3xs font-semibold uppercase tracking-wider",
+        "rounded-xs px-1.5 py-0.5 font-mono text-2xs font-semibold uppercase tracking-wider",
         tone,
       )}
     >
@@ -110,7 +110,7 @@ function Row({
     <div className="flex items-center gap-2 border-divider border-b px-3 py-1.5 last:border-b-0">
       <span
         className={cn(
-          "w-14 flex-shrink-0 font-mono text-3xs font-semibold uppercase tracking-wider",
+          "w-14 flex-shrink-0 font-mono text-2xs font-semibold uppercase tracking-wider",
           ROW_TONES[kind],
         )}
       >

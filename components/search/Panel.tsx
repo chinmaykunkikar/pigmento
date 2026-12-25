@@ -1,0 +1,169 @@
+"use client";
+
+import { useLayoutEffect, useRef } from "react";
+import { cn } from "@/lib/cn";
+import type { Source } from "@/lib/db/schema";
+import { previewUrl } from "@/lib/search/preview";
+import type { SAMPLES } from "@/lib/search/samples";
+import type { Item, Stock } from "@/lib/search/stock";
+import type { Scene } from "@/lib/search/useSearch";
+import { copiesOf } from "@/lib/search/views";
+import { matchHeadline, pickHeadline } from "@/lib/search/wording";
+import { Band } from "./Band";
+import { FileCard } from "./FileCard";
+import type { Spot } from "./flight";
+import { Ledger } from "./Ledger";
+import { Overlay, STAGE } from "./Overlay";
+import { Start } from "./Start";
+import { ItemThumb, Thumb } from "./Thumb";
+
+export type PanelProps = {
+  scene: Scene;
+  stock: Stock;
+  source: Source;
+  project: string;
+  problem: string | null;
+  checking: boolean;
+  copied: string | null;
+  origin: (id: number) => Spot | null;
+  onCopy: () => void;
+  onOpen: (item: Item) => void;
+  onChooseFile: () => void;
+  onSample: (sample: (typeof SAMPLES)[number]) => void;
+};
+
+export function Panel(props: PanelProps) {
+  const { scene, stock, onOpen } = props;
+  const { view, chosen } = scene;
+  if (view.type === "filter") {
+    return <Ledger key={view.key} filter={view.key} stock={stock} onOpen={onOpen} />;
+  }
+  if (view.type === "all" || (view.type === "search" && !chosen)) {
+    return <Start {...props} onChoose={props.onChooseFile} />;
+  }
+  return <Answer {...props} />;
+}
+
+function Answer(props: PanelProps) {
+  const { scene, project, stock, origin } = props;
+  const { view, laid, chosen, inks } = scene;
+  const box = useRef<HTMLElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each new view starts at the top
+  useLayoutEffect(() => {
+    if (box.current) box.current.scrollTop = 0;
+  }, [view]);
+
+  return (
+    <section
+      ref={box}
+      className="flex h-full max-h-[52dvh] flex-col overflow-auto [scrollbar-color:var(--color-border)_transparent] [scrollbar-width:thin] phone:max-h-none"
+    >
+      {view.type === "check" ? <Band headline={matchHeadline(view.check.match, project)} /> : null}
+      {view.type === "pick" ? (
+        <Band
+          headline={pickHeadline(
+            copiesOf(view.item, stock).length,
+            laid.groups ?? [],
+            view.near !== null,
+            project,
+          )}
+        />
+      ) : null}
+      {inks ? <Overlay inks={inks} arrival={chosen === laid.first ? "far" : "near"} /> : null}
+      {!inks && chosen ? (
+        <Portrait
+          key={chosen.id}
+          item={chosen}
+          from={view.type === "pick" ? origin(chosen.id) : null}
+        />
+      ) : null}
+      {inks?.theirs && chosen ? <Sides {...props} chosen={chosen} /> : null}
+      {chosen ? (
+        <FileCard {...props} item={chosen} opened={view.type === "pick" && view.item === chosen} />
+      ) : (
+        <p className="px-5 py-4.5 text-md phone:px-6">Pick one on the left to lay it over yours.</p>
+      )}
+    </section>
+  );
+}
+
+function Portrait({ item, from }: { item: Item; from: Spot | null }) {
+  const box = useRef<HTMLDivElement>(null);
+  const start = useRef(from);
+  useLayoutEffect(() => {
+    const image = box.current?.firstElementChild;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!image || !box.current || !start.current || calm) return;
+    const to = image.getBoundingClientRect();
+    const ghost = image.cloneNode() as HTMLElement;
+    ghost.style.cssText = `position:fixed;z-index:6;pointer-events:none;left:${to.left}px;top:${to.top}px;width:${to.width}px;height:${to.height}px`;
+    document.body.append(ghost);
+    const { x, y, size } = start.current;
+    const dx = x - to.left - to.width / 2;
+    const dy = y - to.top - to.height / 2;
+    const hidden = image.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 360 });
+    const flight = ghost.animate(
+      [
+        { transform: `translate(${dx}px,${dy}px) scale(${size / to.width})` },
+        { transform: "none" },
+      ],
+      { duration: 360, easing: "cubic-bezier(.16,1,.3,1)", fill: "forwards" },
+    );
+    flight.onfinish = () => ghost.remove();
+    return () => {
+      hidden.cancel();
+      flight.cancel();
+      ghost.remove();
+    };
+  }, []);
+  return (
+    <div ref={box} className={STAGE}>
+      <Thumb
+        src={previewUrl(item)}
+        pale={item.pale}
+        className="size-25 phone:size-39 low:phone:size-34 short:phone:size-25"
+      />
+    </div>
+  );
+}
+
+function Sides({ scene, project, chosen }: PanelProps & { chosen: Item }) {
+  const { view } = scene;
+  const picture = view.type === "check" ? view.check.picture : null;
+  return (
+    <div className="grid flex-none grid-cols-2 border-y border-border bg-surface">
+      {view.type === "check" ? (
+        <Side title="Yours" name={picture?.name ?? "Pasted"} dot="bg-yours">
+          <Thumb src={view.check.picture.url} pale={view.check.match.pale} className="size-8" />
+        </Side>
+      ) : null}
+      {view.type === "pick" ? (
+        <Side title="Picked" name={view.item.name} dot="bg-yours">
+          <ItemThumb item={view.item} className="size-8" />
+        </Side>
+      ) : null}
+      <Side
+        title={view.type === "check" ? `In ${project}` : "Compared"}
+        name={chosen.name}
+        dot="bg-theirs"
+      >
+        <ItemThumb item={chosen} className="size-8" />
+      </Side>
+    </div>
+  );
+}
+
+type SideProps = { title: string; name: string; dot: string; children: React.ReactNode };
+
+function Side({ title, name, dot, children }: SideProps) {
+  return (
+    <figure className="flex min-w-0 items-center gap-3 py-2.5 pr-3 pl-3.5 first:pl-5 phone:first:pl-6">
+      <span className="grid size-11 flex-none place-items-center bg-sunken">{children}</span>
+      <figcaption className="min-w-0 leading-tight font-bold">
+        <i className={cn("mr-1.5 inline-block size-2.5 rounded-full", dot)} />
+        {title}
+        <span className="block truncate text-xs font-medium">{name}</span>
+      </figcaption>
+    </figure>
+  );
+}

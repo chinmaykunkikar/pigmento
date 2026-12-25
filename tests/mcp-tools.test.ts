@@ -76,9 +76,10 @@ describe("find_similar_asset — matches", () => {
       const r = await findSimilarAsset(t.db, source, { path: join(dir, "house.svg") });
       expect(r.ok).toBe(true);
       if (!r.ok) return;
-      expect(r.matches.map((m) => [m.name, m.via])).toEqual([
+      expect(r.verdict).toBe("same");
+      expect(r.matches.slice(0, 2).map((m) => [m.name, m.via])).toEqual([
         ["house.svg", "exact"],
-        ["house-variant.svg", "phash"],
+        ["house-variant.svg", "shape"],
       ]);
     } finally {
       t.cleanup();

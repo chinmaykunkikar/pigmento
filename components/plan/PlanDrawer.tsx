@@ -29,7 +29,9 @@ export function PlanDrawer({ sourceLabel }: Props) {
   useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setOpen(false);
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -41,11 +43,12 @@ export function PlanDrawer({ sourceLabel }: Props) {
       aria-hidden={!open}
       aria-label="Cleanup plan"
       data-plan-drawer="true"
+      data-open={open}
+      inert={!open}
       className={cn(
-        "absolute inset-y-0 right-0 z-20 flex w-125 flex-col overflow-hidden border-l border-border bg-surface transition-transform duration-300 ease-out",
-        open ? "translate-x-0" : "pointer-events-none translate-x-full",
+        "absolute inset-y-0 right-0 z-20 flex w-125 max-w-full flex-col overflow-hidden border-l border-border bg-surface transition-transform duration-300 ease-out",
+        open ? "translate-x-0 shadow-drawer" : "pointer-events-none translate-x-full",
       )}
-      style={{ boxShadow: "var(--shadow-drawer)" }}
     >
       <CleanupPlan sourceLabel={sourceLabel} />
     </aside>

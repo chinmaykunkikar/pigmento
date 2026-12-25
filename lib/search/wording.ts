@@ -1,0 +1,93 @@
+import type { PictureMatch } from "@/lib/match/find";
+import type { Group } from "./views";
+
+export type Tone = "sure" | "maybe" | "plain";
+export type Headline = { tone: Tone; title: string; note: string };
+
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
+}
+
+export function shortProject(label: string): string {
+  return label.length > 18 ? "the project" : label;
+}
+
+function starting(text: string): string {
+  return text.startsWith("the ") ? `T${text.slice(1)}` : text;
+}
+
+export function matchHeadline(match: PictureMatch, project: string): Headline {
+  const Project = starting(project);
+  const recoloured = "Same shape, different colour.";
+  if (match.kind === "same") {
+    const note = match.recoloured ? recoloured : "The shapes match. Use this one.";
+    return { tone: "sure", title: `${Project} already has it`, note };
+  }
+  if (match.kind === "near") {
+    const note = match.recoloured ? recoloured : "Compare the two before you add yours.";
+    return { tone: "sure", title: `${Project} has one very like it`, note };
+  }
+  if (match.kind === "drawn") {
+    const note = `Yours looks like “${match.idea}”, and ${project} has one. Check it before you add yours.`;
+    return { tone: "maybe", title: `${Project} may have it, drawn differently`, note };
+  }
+  if (match.kind === "named") {
+    const note = "It has a file with the same name. Check it before you add yours.";
+    return { tone: "maybe", title: `${Project} may have it`, note };
+  }
+  if (match.kind === "close") {
+    const note = "This one comes closest. Check it before you add yours.";
+    return { tone: "maybe", title: `${Project} may have it`, note };
+  }
+  const note = "Check these nearest shapes, or search by name, before you add yours.";
+  return { tone: "plain", title: `No clear match in ${project}`, note };
+}
+
+export function pickHeadline(
+  copies: number,
+  groups: Group[],
+  compared: boolean,
+  project: string,
+): Headline {
+  if (copies > 0) {
+    const note = `The same drawing is saved ${copies + 1} times.`;
+    return { tone: "plain", title: plural(copies, "exact copy", "exact copies"), note };
+  }
+  const alike = groups
+    .filter((g) => g.title === "Look-alikes" || g.title === "Other sizes and styles")
+    .reduce((sum, g) => sum + g.total, 0);
+  if (alike > 0) {
+    const note = "Pick one on the left to compare.";
+    return { tone: "plain", title: plural(alike, "similar icon"), note };
+  }
+  if (!compared) {
+    const note = "Pigmento couldn’t compare this image with the others. Open it again to retry.";
+    return { tone: "plain", title: "Not compared", note };
+  }
+  return {
+    tone: "plain",
+    title: "One of a kind",
+    note: `Nothing else in ${project} looks like this.`,
+  };
+}
+
+export function problemText(problem: string, project: string): string {
+  if (problem === "blank") {
+    return "That picture is blank, so there is nothing to compare. Check that you copied the right one.";
+  }
+  if (problem === "empty-project") {
+    return `There is nothing to compare it with yet, because ${project} has no images.`;
+  }
+  if (problem === "too-big") return "That file is over 10 MB. Try a smaller copy.";
+  if (problem === "unreadable") {
+    return "That file couldn’t be read as a picture. Try an SVG, PNG, JPG, WebP or GIF.";
+  }
+  return "Pigmento couldn’t check that picture. Is it still running? Try again.";
+}
+
+const COUNTED = 50;
+
+export function usesText(uses: number, one = "use"): string {
+  if (uses === 0) return "no reference found";
+  return uses < COUNTED ? plural(uses, one) : `${uses}+ ${one}s`;
+}

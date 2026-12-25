@@ -4,7 +4,7 @@ import { Readable } from "node:stream";
 import { z } from "zod";
 import { fail } from "@/lib/api/response";
 import { getDb } from "@/lib/db/client";
-import { findAssetById } from "@/lib/db/queries/folders";
+import { findAsset } from "@/lib/db/queries/stock";
 
 const MIME: Record<string, string> = {
   svg: "image/svg+xml",
@@ -22,7 +22,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   if (!parsed.success) return fail("bad id", 400);
 
   const db = getDb();
-  const asset = findAssetById(db, parsed.data.id);
+  const asset = findAsset(db, parsed.data.id);
   if (!asset) return fail("not found", 404);
 
   const st = await stat(asset.absPath).catch(() => null);

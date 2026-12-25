@@ -1,16 +1,34 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { SourceWithMeta } from "@/lib/db/queries/sources";
+import { useEffect, useRef } from "react";
 import type { Source } from "../db/schema";
 import { apiGet, apiPost } from "./client";
 import { qk } from "./keys";
 
+const WAITING_MS = 3000;
+
 export function useSources() {
   return useQuery({
     queryKey: qk.sources,
-    queryFn: () => apiGet<SourceWithMeta[]>("/api/sources"),
+    queryFn: () => apiGet<Source[]>("/api/sources"),
+    refetchOnWindowFocus: "always",
+    refetchInterval: ({ state }) => {
+      const waiting = !state.data?.length || state.data.some((s) => !s.lastIndexedAt);
+      return waiting ? WAITING_MS : false;
+    },
   });
+}
+
+export function useRefreshAfterIndex(source: Source | null): void {
+  const client = useQueryClient();
+  const seen = useRef({ id: source?.id, at: source?.lastIndexedAt });
+  useEffect(() => {
+    const { id, at } = seen.current;
+    seen.current = { id: source?.id, at: source?.lastIndexedAt };
+    if (id !== source?.id || at === source?.lastIndexedAt) return;
+    void client.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] !== qk.sources[0] });
+  }, [client, source]);
 }
 
 export function useAddSource() {
@@ -18,9 +36,8 @@ export function useAddSource() {
   return useMutation({
     mutationFn: (input: { root: string; label?: string }) =>
       apiPost<Source, { root: string; label?: string }>("/api/sources", input),
-    onSuccess: (source) => {
+    onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.sources });
-      qc.invalidateQueries({ queryKey: qk.tree(source.id) });
     },
   });
 }

@@ -2,9 +2,9 @@
 
 > Do we already have this icon?
 
-Pigmento indexes every image in a codebase, so you can check for one before you
-add another. Drop in a picture and it shows the closest images you already have,
-where each one lives, and how many places use it.
+Pigmento reads every image in a codebase, so you can check for one before you
+add another. Paste an icon and it tells you whether the project already has it,
+lays yours over the closest one, and shows where that file is used.
 
 Local-first. Runs on your machine. Nothing is uploaded. The MCP server for coding
 agents (`pigmento mcp`) is local stdio only: no network listener, no remote transport.
@@ -16,7 +16,7 @@ local-first · macos · linux · windows · MIT
 ## What it does
 
 - Scans every image and icon file under one or more local folders.
-- Finds exact copies by content, look-alikes by how they are drawn, and images with similar names.
+- Finds exact copies by content, look-alikes by how they are drawn, and images with similar names or meanings.
 - Shows where each image is referenced in your code and styles, and which ones nothing references.
 - Collects copies to merge and images to review into a cleanup plan you can paste into any coding agent.
 - Lets coding agents run the same search before they add an icon.
@@ -36,19 +36,21 @@ pnpm pigmento index
 pnpm dev
 ```
 
-The app opens at `http://localhost:9900`. Add more sources from the sidebar at any time, or via the CLI.
+The app opens at `http://localhost:9900`. Add more projects from the menu at the top left, or via the CLI.
 
 ## In the app
 
-**Grid.** Every image in the repo. Filter by folder, file type, unused, or search. Click one to see its exact copies, look-alikes, and references.
+One page. Every image in the project is on the left.
 
-**Match.** Drop or paste an image and see whether the repo already has it.
-
-**Plan.** Queue exact copies to merge, or select images to flag for review, then copy the plan as a prompt, JSON, CSV, or YAML. Pigmento never changes your images itself.
+- **Type a name.** It also finds other words for the same thing: "bin" finds `trash.svg`.
+- **Give it a picture.** Paste or drop an icon, a screenshot, or SVG or JSX code. You get a verdict, the closest files, and the two drawings laid over each other. Drag to pull them apart.
+- **Click an image** for its exact copies, other sizes and styles, look-alikes, similar names, and the lines of code that mention it. `Enter` copies its path.
+- **See the leftovers.** Two buttons show the images saved more than once and the ones no code mentions.
+- **Plan a cleanup.** Collect copies to merge and images to review, then copy the plan as a prompt, JSON, CSV or YAML. Pigmento never changes your images itself.
 
 ## For coding agents
 
-`pigmento mcp` serves one tool, `find_similar_asset`: given an image file, it returns the closest images already in the repo. `pigmento init` adds a short note to `CLAUDE.md` or `AGENTS.md` telling agents to call it before adding an icon.
+`pigmento mcp` serves one tool, `find_similar_asset`: given an image file, it returns a verdict (`same`, `near`, `drawn`, `named`, `close` or `none`) and the closest images already in the repo. `pigmento init` adds a short note to `CLAUDE.md` or `AGENTS.md` telling agents to call it before adding an icon.
 
 ## Stack
 
@@ -56,10 +58,9 @@ The app opens at `http://localhost:9900`. Add more sources from the sidebar at a
 |---|---|
 | Runtime | Node 24, pnpm 10 |
 | App | Next 16 App Router, React 19, TypeScript strict |
-| Styling | Tailwind CSS v4 (CSS-first config) + Radix Primitives + cmdk |
+| Styling | Tailwind CSS v4 (CSS-first config) + Radix Primitives |
 | Data | SQLite via better-sqlite3 with WAL, Drizzle ORM |
-| Indexing | sharp (dimensions, raster, perceptual hash), xxhash-wasm (content hash) |
-| Search | SQLite FTS5 |
+| Indexing | sharp (one thumbnail and one shape fingerprint per image), xxhash-wasm (content hash) |
 | Lint/format | Biome (one tool) |
 
 UI never imports from `lib/db/` or `lib/indexer/`; everything goes through `app/api/**` via TanStack Query. The indexer is the only writer. See [`CLAUDE.md`](./CLAUDE.md) for the engineering rules and [`DESIGN.md`](./DESIGN.md) for the design system.
@@ -90,7 +91,7 @@ pnpm pigmento source add <path>
 pnpm pigmento source list
 pnpm pigmento index [--full]
 pnpm pigmento status
-pnpm pigmento match <file>      # find near-matches for a file
+pnpm pigmento match <file>      # check a file against the project
 pnpm pigmento mcp               # MCP server for coding agents
 pnpm pigmento init              # add the agent note to CLAUDE.md / AGENTS.md
 pnpm db:generate                # drizzle-kit generate from schema diff
@@ -108,4 +109,4 @@ See [`CONTRIBUTING.md`](./CONTRIBUTING.md). The short version: TypeScript strict
 
 ## License
 
-MIT. See [`LICENSE`](./LICENSE).
+MIT. See [`LICENSE`](./LICENSE). Icon data from other projects is listed in [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
