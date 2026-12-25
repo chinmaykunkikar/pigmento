@@ -2,10 +2,11 @@
 
 import { Fragment } from "react";
 import { cn } from "@/lib/cn";
+import type { UsageRow } from "@/lib/db/queries/stock";
 import { useUsages } from "@/lib/queries/stock";
 import type { Item } from "@/lib/search/stock";
 import { copiesOf } from "@/lib/search/views";
-import { plural, usesText } from "@/lib/search/wording";
+import { maybeText, plural } from "@/lib/search/wording";
 import { formatBytes } from "@/lib/time";
 import { Key } from "./Matches";
 import type { PanelProps } from "./Panel";
@@ -66,44 +67,59 @@ export function FileCard({ item, opened, stock, source, copied, onCopy, onOpen }
         )}
       </div>
       <div className="flex flex-col items-start gap-3 px-5 pt-1 pb-5 phone:px-6 phone:pb-6">
-        <Uses item={item} stock={stock} />
+        <Uses item={item} />
         <PlanButton copies={copies} item={item} sourceId={source.id} sourceLabel={source.label} />
       </div>
     </>
   );
 }
 
-function Uses({ item, stock }: { item: Item; stock: Props["stock"] }) {
+function Uses({ item }: { item: Item }) {
   const usages = useUsages(item.id);
-  if (item.uses === 0) {
+  if (item.uses + item.maybe === 0) {
     return (
       <div>
         <h3 className="text-base font-bold">No reference found</h3>
         <p className="mt-1 text-sm text-pretty text-text-3">
-          Pigmento searched the code for this file name. It could still be loaded some other way.
+          No line in the code leads to this image. It could still be loaded some other way.
         </p>
       </div>
     );
   }
-  const sameName = stock.items.filter((o) => o.id !== item.id && o.name === item.name).length;
-  const shown = usages.data?.slice(0, SHOWN) ?? [];
-  const more = item.uses - shown.length;
+  return (
+    <>
+      {item.uses > 0 ? (
+        <Places
+          title={`Used in ${plural(item.uses, "place")}`}
+          rows={usages.data?.filter(({ sure }) => sure)}
+        />
+      ) : null}
+      {item.maybe > 0 ? (
+        <Places
+          title={maybeText(item)}
+          note="The code names this file there, but the path doesn’t lead to one exact image."
+          rows={usages.data?.filter(({ sure }) => !sure)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+type PlacesProps = { title: string; note?: string; rows: UsageRow[] | undefined };
+
+function Places({ title, note, rows = [] }: PlacesProps) {
+  const more = rows.length - SHOWN;
   return (
     <div className="w-full min-w-0">
-      <h3 className="text-base font-bold">Used in {usesText(item.uses, "place")}</h3>
-      {sameName > 0 ? (
-        <p className="mt-1 text-sm text-pretty text-text-3">
-          {plural(sameName, "other image has", "other images have")} this file name. Some of these
-          may be for {sameName === 1 ? "that one" : "those"}.
-        </p>
-      ) : null}
+      <h3 className="text-base font-bold">{title}</h3>
+      {note ? <p className="mt-1 text-sm text-pretty text-text-3">{note}</p> : null}
       <ul className="mt-1 font-mono text-2xs leading-relaxed">
-        {shown.map(({ path, line }) => (
+        {rows.slice(0, SHOWN).map(({ path, line }) => (
           <li key={`${path}:${line}`} title={`${path}:${line}`} className="truncate">
             {path.split("/").slice(-2).join("/")}:{line}
           </li>
         ))}
-        {usages.data && more > 0 ? (
+        {more > 0 ? (
           <li className="font-sans text-sm">and {more.toLocaleString("en")} more</li>
         ) : null}
       </ul>

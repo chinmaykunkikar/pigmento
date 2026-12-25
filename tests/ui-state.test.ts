@@ -11,7 +11,7 @@ describe("saved UI state from older versions", () => {
     const saved = { selectedSourceId: 4, imagesView: "match", cartIds: [4], draftPlan };
     expect(migrateUiState(saved)).toEqual({
       selectedSourceId: 4,
-      draftPlan: { ...draftPlan, actions: [review] },
+      draftPlan: { ...draftPlan, actions: [{ ...review, assetRefs: [{ ...ref, maybeCount: 0 }] }] },
     });
   });
 

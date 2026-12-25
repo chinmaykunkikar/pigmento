@@ -1,4 +1,4 @@
-import type { Plan, PlanAction } from "./schema";
+import type { AssetRef, Plan, PlanAction } from "./schema";
 
 const GUARDRAILS = [
   "Before editing, read any of `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `README.md` at the repo root if they exist, and follow the conventions they specify (commit style, formatting, branch naming, review process, etc.).",
@@ -26,24 +26,14 @@ export function generatePrompt(plan: Plan): string {
     lines.push(`${i + 1}. ${actionSentence(a)}`);
     if (a.kind === "review-group") {
       if (a.note) lines.push(`   - Note: ${a.note}`);
-      for (const r of a.assetRefs) {
-        const refNote =
-          r.usageCount > 0 ? ` (${r.usageCount} reference${r.usageCount === 1 ? "" : "s"})` : "";
-        lines.push(`   - Review: \`${r.relPath}\`${refNote}`);
-      }
+      for (const r of a.assetRefs) lines.push(`   - Review: \`${r.relPath}\`${refNote(r)}`);
       lines.push("");
       continue;
     }
     if (a.kind !== "delete-unused") {
       lines.push(`   - Keep: \`${a.keep.relPath}\``);
     }
-    for (const d of a.drop) {
-      const refNote =
-        d.usageCount > 0
-          ? ` (${d.usageCount} reference${d.usageCount === 1 ? "" : "s"} to rewrite)`
-          : "";
-      lines.push(`   - Drop: \`${d.relPath}\`${refNote}`);
-    }
+    for (const d of a.drop) lines.push(`   - Drop: \`${d.relPath}\`${refNote(d, " to rewrite")}`);
     lines.push("");
   }
 
@@ -52,6 +42,15 @@ export function generatePrompt(plan: Plan): string {
   lines.push("");
 
   return lines.join("\n");
+}
+
+function refNote({ usageCount, maybeCount }: AssetRef, todo = ""): string {
+  const notes: string[] = [];
+  if (usageCount > 0) notes.push(`${usageCount} reference${usageCount === 1 ? "" : "s"}${todo}`);
+  if (maybeCount > 0) {
+    notes.push(`check ${maybeCount} more that name this file but could mean another one`);
+  }
+  return notes.length > 0 ? ` (${notes.join("; ")})` : "";
 }
 
 function actionSentence(a: PlanAction): string {

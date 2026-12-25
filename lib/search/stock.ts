@@ -81,7 +81,7 @@ export function buildStock(images: StockImage[]): Stock {
     byId: new Map(items.map((i) => [i.id, i])),
     copies,
     repeated: items.filter((i) => (copies.get(i.hash)?.length ?? 0) > 1),
-    unused: items.filter((i) => i.uses === 0),
+    unused: items.filter((i) => i.uses + i.maybe === 0),
   };
 }
 

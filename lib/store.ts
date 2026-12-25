@@ -31,7 +31,7 @@ export function migrateUiState(saved: unknown): SavedState {
     selectedSourceId: selectedSourceId ?? null,
     draftPlan:
       draftPlan && actions
-        ? { ...draftPlan, actions: actions.filter((a) => planAction.safeParse(a).success) }
+        ? { ...draftPlan, actions: actions.flatMap((a) => planAction.safeParse(a).data ?? []) }
         : null,
   };
 }
@@ -109,7 +109,7 @@ export const useExplorerStore = create<ExplorerState>()(
     {
       name: "pigmento:ui",
       storage: uiStorage,
-      version: 4,
+      version: 5,
       migrate: migrateUiState,
       partialize: ({ selectedSourceId, draftPlan }) => ({ selectedSourceId, draftPlan }),
     },

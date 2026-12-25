@@ -6,11 +6,6 @@ export const ConfigSchema = z.object({
   ignore: z
     .array(z.string())
     .default(["**/node_modules/**", "**/.next/**", "**/.nuxt/**", "**/dist/**"]),
-  usage: z
-    .object({
-      maxHitsPerAsset: z.number().int().min(1).default(50),
-    })
-    .default({ maxHitsPerAsset: 50 }),
 });
 
 export type Config = z.infer<typeof ConfigSchema>;

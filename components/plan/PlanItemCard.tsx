@@ -33,6 +33,7 @@ export function PlanItemCard({ action, onRemove }: Props) {
             relPath={action.keep.relPath}
             size={action.keep.size}
             refs={action.keep.usageCount}
+            maybe={action.keep.maybeCount}
           />
         ) : null}
         {action.kind === "review-group" ? (
@@ -49,6 +50,7 @@ export function PlanItemCard({ action, onRemove }: Props) {
                 relPath={r.relPath}
                 size={r.size}
                 refs={r.usageCount}
+                maybe={r.maybeCount}
               />
             ))}
           </>
@@ -60,6 +62,7 @@ export function PlanItemCard({ action, onRemove }: Props) {
               relPath={d.relPath}
               size={d.size}
               refs={d.usageCount}
+              maybe={d.maybeCount}
             />
           ))
         )}
@@ -100,11 +103,13 @@ function Row({
   relPath,
   size,
   refs,
+  maybe,
 }: {
   kind: keyof typeof ROW_TONES;
   relPath: string;
   size: number;
   refs: number;
+  maybe: number;
 }) {
   return (
     <div className="flex items-center gap-2 border-divider border-b px-3 py-1.5 last:border-b-0">
@@ -122,8 +127,9 @@ function Row({
       <span className="flex-shrink-0 font-mono text-xs text-text-3 tabular-nums">
         {formatBytes(size)}
       </span>
-      <span className="w-14 flex-shrink-0 text-right font-mono text-xs text-text-3 tabular-nums">
+      <span className="min-w-14 flex-shrink-0 text-right font-mono text-xs text-text-3 tabular-nums">
         {refs} ref{refs === 1 ? "" : "s"}
+        {maybe > 0 ? `, ${maybe} maybe` : ""}
       </span>
     </div>
   );

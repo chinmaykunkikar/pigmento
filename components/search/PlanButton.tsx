@@ -8,7 +8,7 @@ export function PlanButton({ copies, item, sourceId, sourceLabel }: Props) {
   const plan = useExplorerStore((s) => s.draftPlan);
   const add = useExplorerStore((s) => s.addPlanAction);
   const remove = useExplorerStore((s) => s.removePlanAction);
-  if (copies.length < 2 && item.uses > 0) return null;
+  if (copies.length < 2 && item.uses + item.maybe > 0) return null;
   const action = copies.length > 1 ? mergeCopies(copies) : reviewUnused(item);
   const planned =
     plan?.sourceId === sourceId && plan.actions.some((other) => other.id === action.id);

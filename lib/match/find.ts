@@ -123,6 +123,7 @@ export type RankedImage = {
   score: number;
   via: "exact" | "shape" | "picture" | "name";
   usageCount: number;
+  maybeUsageCount: number;
 };
 
 export async function rankMatches(
@@ -150,6 +151,7 @@ export async function rankMatches(
         score: exact ? 1 : Number(like.toFixed(2)),
         via: viaOf(exact, id === byName, found.of),
         usageCount: image.uses,
+        maybeUsageCount: image.maybe,
       },
     ];
   });

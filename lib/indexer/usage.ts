@@ -1,14 +1,16 @@
 import { readFile } from "node:fs/promises";
-import { extname } from "node:path";
+import { extname, posix } from "node:path";
 import fg from "fast-glob";
 import pLimit from "p-limit";
 import type { Asset } from "../db/schema";
 import { classifyLine, initialBlockState, syntaxFor } from "./comment-detect";
-import { relativePath } from "./paths";
+import { forwardSlashes, relativePath } from "./paths";
+import { createPinner } from "./pin";
 import { createReferenceMatcher } from "./reference-match";
 
 const CODE_GLOB =
   "**/*.{ts,tsx,js,jsx,mjs,cjs,vue,svelte,astro,html,htm,css,scss,sass,less,styl,json,md,mdx,yml,yaml}";
+const MOST_UNSURE = 50;
 
 export type UsageHit = {
   assetId: number;
@@ -18,6 +20,7 @@ export type UsageHit = {
   line: number;
   snippet: string;
   commented: boolean;
+  sure: boolean;
 };
 
 type ScanOpts = {
@@ -25,33 +28,32 @@ type ScanOpts = {
   codeRoots: string[];
   ignore: string[];
   assets: Asset[];
-  maxHitsPerAsset: number;
 };
 
 export async function scanUsages(opts: ScanOpts): Promise<UsageHit[]> {
-  const { sourceId, codeRoots, ignore, assets, maxHitsPerAsset } = opts;
-  const byName = new Map<string, Asset[]>();
-  for (const a of assets) {
-    const list = byName.get(a.name) ?? [];
-    list.push(a);
-    byName.set(a.name, list);
-  }
-  const findReferences = createReferenceMatcher([...byName.keys()]);
+  const { sourceId, codeRoots, ignore, assets } = opts;
+  const findReferences = createReferenceMatcher([...new Set(assets.map((a) => a.name))]);
 
-  const hitsPerAsset = new Map<number, number>();
+  const unsurePerAsset = new Map<number, number>();
   const out: UsageHit[] = [];
   const limit = pLimit(16);
 
-  for (const root of codeRoots) {
-    const files = await fg(CODE_GLOB, {
-      cwd: root,
-      ignore,
-      absolute: true,
-      onlyFiles: true,
-      dot: false,
-      suppressErrors: true,
-    });
+  const code = await Promise.all(
+    codeRoots.map(async (root) => {
+      const files = await fg(CODE_GLOB, {
+        cwd: root,
+        ignore,
+        absolute: true,
+        onlyFiles: true,
+        dot: false,
+        suppressErrors: true,
+      });
+      return { root, files };
+    }),
+  );
+  const pin = createPinner(assets, code.flatMap(packageFolders));
 
+  for (const { root, files } of code) {
     await Promise.all(
       files.map((codeFile) =>
         limit(async () => {
@@ -82,13 +84,19 @@ export async function scanUsages(opts: ScanOpts): Promise<UsageHit[]> {
               const res = classifyLine(line, line.length, syntax, blockState);
               blockState = res.state;
             }
+            const unsureHere = new Set<number>();
             for (const h of hits) {
-              const candidates = byName.get(h.reference.name);
-              if (!candidates) continue;
-              for (const a of candidates) {
-                const n = hitsPerAsset.get(a.id) ?? 0;
-                if (n >= maxHitsPerAsset) continue;
-                hitsPerAsset.set(a.id, n + 1);
+              const { assets: meant, sure } = pin(
+                { codeFile, previous: lines[i - 1] ?? "", line, index: h.reference.index },
+                h.reference.name,
+              );
+              for (const a of meant) {
+                if (!sure && !h.commented) {
+                  const n = unsurePerAsset.get(a.id) ?? 0;
+                  if (n >= MOST_UNSURE || unsureHere.has(a.id)) continue;
+                  unsurePerAsset.set(a.id, n + 1);
+                  unsureHere.add(a.id);
+                }
                 out.push({
                   assetId: a.id,
                   sourceId,
@@ -97,6 +105,7 @@ export async function scanUsages(opts: ScanOpts): Promise<UsageHit[]> {
                   line: i + 1,
                   snippet: line.trim().slice(0, 200),
                   commented: h.commented,
+                  sure,
                 });
               }
             }
@@ -107,4 +116,9 @@ export async function scanUsages(opts: ScanOpts): Promise<UsageHit[]> {
   }
 
   return out;
+}
+
+function packageFolders({ root, files }: { root: string; files: string[] }): string[] {
+  const inside = files.filter((file) => posix.basename(file) === "package.json");
+  return [forwardSlashes(root), ...inside.map((file) => posix.dirname(file))];
 }

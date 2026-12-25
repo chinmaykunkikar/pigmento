@@ -141,7 +141,7 @@ function HoverLine({ kind, item, ready }: HoverLineProps) {
         <>
           <strong className="font-bold text-text">{item.name}</strong>
           <span className="min-w-0 truncate font-mono text-2xs">{item.folders.join("/")}</span>
-          <span className="ml-auto tabular-nums">{usesText(item.uses)}</span>
+          <span className="ml-auto tabular-nums">{usesText(item)}</span>
         </>
       ) : null}
       {!item && ready

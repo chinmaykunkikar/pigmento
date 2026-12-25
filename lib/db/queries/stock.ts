@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { Kind } from "@/lib/match/kind";
 import type { Db } from "../client";
 import { assets, pictures, usages } from "../schema";
@@ -11,19 +11,26 @@ export type StockImage = {
   width: number | null;
   height: number | null;
   uses: number;
+  maybe: number;
   pale: boolean;
   kind: Kind;
   across: number;
   down: number;
 };
 
-export type UsageRow = { path: string; line: number };
+export type UsageRow = { path: string; line: number; sure: boolean };
+
+const PLACE = sql`${usages.relPath} || ':' || ${usages.line}`;
+
+const placesWhere = (sure: boolean) =>
+  sql<number>`COUNT(DISTINCT CASE WHEN ${eq(usages.sure, sure)} THEN ${PLACE} END)`;
 
 export function listStock(db: Db, sourceId: number): StockImage[] {
   const used = db
     .select({
       assetId: usages.assetId,
-      n: sql<number>`COUNT(DISTINCT ${usages.relPath} || ':' || ${usages.line})`.as("n"),
+      uses: placesWhere(true).as("uses"),
+      maybe: placesWhere(false).as("maybe"),
     })
     .from(usages)
     .where(and(eq(usages.sourceId, sourceId), eq(usages.commented, false)))
@@ -37,7 +44,8 @@ export function listStock(db: Db, sourceId: number): StockImage[] {
       size: assets.size,
       width: assets.width,
       height: assets.height,
-      uses: sql<number>`COALESCE(${used.n}, 0)`,
+      uses: sql<number>`COALESCE(${used.uses}, 0)`,
+      maybe: sql<number>`COALESCE(${used.maybe}, 0)`,
       pale: sql<boolean>`COALESCE(${pictures.pale}, 0)`.mapWith(Boolean),
       kind: sql<Kind>`COALESCE(${pictures.kind}, 'icon')`,
       across: sql<number>`COALESCE(${pictures.across}, 9)`,
@@ -85,9 +93,9 @@ export function listUsages(db: Db, assetId: number): UsageRow[] {
   const path = usages.relPath;
   const aside = sql`${path} LIKE '%test%' OR ${path} LIKE '%.json' OR ${path} LIKE '%snapshot%'`;
   return db
-    .selectDistinct({ path, line: usages.line })
+    .selectDistinct({ path, line: usages.line, sure: usages.sure })
     .from(usages)
     .where(and(eq(usages.assetId, assetId), eq(usages.commented, false)))
-    .orderBy(aside, asc(path), asc(usages.line))
+    .orderBy(desc(usages.sure), aside, asc(path), asc(usages.line))
     .all();
 }
