@@ -33,7 +33,7 @@ components/         Client components, organized by feature
   primitives/       Reusable UI primitives (Button, Toggle, Kbd, ...)
 lib/
   db/               Drizzle schema, client, queries, migrations
-  indexer/          Scan, hash, phash, meta, svg, color, usage, exact copies
+  indexer/          Scan, hash, draw, arrange, usage
   match/            Signature, find
   mcp/              MCP server for coding agents
   plan/             Schema, build, prompt, export

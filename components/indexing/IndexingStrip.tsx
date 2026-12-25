@@ -9,7 +9,6 @@ type Props = { run: IndexerRun };
 export function IndexingStrip({ run }: Props) {
   const elapsed = useElapsed(run.startedAt, run.endedAt);
   const doneCount = run.stages.filter((s) => s.status === "done").length;
-  const activeStage = run.stages.find((s) => s.status === "active") ?? null;
   const isRunning = !run.endedAt;
 
   return (
@@ -20,20 +19,10 @@ export function IndexingStrip({ run }: Props) {
     >
       <span className="flex items-center gap-1.5">
         <PikaMark size={12} blink={isRunning} />
-        <span className="text-text-2">
-          {run.endedAt ? "Indexed" : "Re-indexing"} {run.label}
-        </span>
+        <span className="text-text-2">{headline(run)}</span>
       </span>
       <span className="text-text-4">·</span>
-      <span>
-        {activeStage ? (
-          <span className="text-text">{activeStage.label}</span>
-        ) : run.endedAt ? (
-          <span className="text-ok">complete</span>
-        ) : (
-          <span>starting…</span>
-        )}
-      </span>
+      <Progress run={run} />
       <div className="flex-1" />
       <span className="tabular-nums">
         {doneCount} / {run.stages.length} stages
@@ -42,6 +31,24 @@ export function IndexingStrip({ run }: Props) {
       <span className="tabular-nums">{fmtElapsed(elapsed)}</span>
     </div>
   );
+}
+
+function headline({ error, endedAt, label }: IndexerRun): string {
+  if (error) return `Couldn’t read ${label}`;
+  return endedAt ? `Read ${label}` : `Checking ${label}`;
+}
+
+function Progress({ run }: Props) {
+  if (run.error) {
+    return (
+      <span role="alert" className="min-w-0 truncate text-danger-text">
+        {run.error}
+      </span>
+    );
+  }
+  if (run.endedAt) return <span className="text-ok">done</span>;
+  const active = run.stages.find((s) => s.status === "active");
+  return <span className="text-text">{active?.label ?? "Starting…"}</span>;
 }
 
 function useElapsed(start: number, end: number | null): number {

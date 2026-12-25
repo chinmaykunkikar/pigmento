@@ -10,6 +10,7 @@
       "!data",
       "!design-source",
       "!lib/db/migrations",
+      "!lib/match/known.json",
       "!.claude/skills",
       "!.agents/skills",
       "!.gstack",

@@ -1,32 +1,26 @@
 import { readFile, stat } from "node:fs/promises";
+import { resolve, sep } from "node:path";
 import { eq } from "drizzle-orm";
 import pLimit from "p-limit";
 import type { Config } from "../config/schema";
 import type { Db } from "../db/client";
-import { type Asset, assets, type NewAsset, type Source, sources } from "../db/schema";
+import { type Asset, assets, type NewAsset, pictures, type Source, sources } from "../db/schema";
+import { type Drawing, draw } from "../match/draw";
 import { FailureLog } from "./attempt";
 import { categorize } from "./category";
-import { hashCluster } from "./cluster-hash";
-import { rebuildClusters } from "./cluster-store";
-import { dominantColor } from "./color";
 import { deleteMissing } from "./delete";
 import { emitStage } from "./events";
-import { ensureFts, ensureViews, rebuildFts } from "./fts";
-import { gitAuthor } from "./git";
 import { hashBuffer } from "./hash";
-import { backfillPhashPopcount } from "./hygiene";
-import { getMeta } from "./meta";
-import { computePhash, popcountHex } from "./phash";
+import { arrangePictures, savePictures } from "./pictures";
 import { Progress } from "./progress";
 import { acquireRun, completeRun } from "./run-registry";
 import { scan } from "./scan";
-import { parseSvg } from "./svg";
+import type { ScannedFile } from "./types";
 import { bulkUpsert } from "./upsert";
 import { scanUsages } from "./usage";
 import { rebuildUsages } from "./usage-store";
 
 const PER_FILE_CONCURRENCY = 16;
-const GIT_CONCURRENCY = 8;
 
 export type IndexerOptions = {
   db: Db;
@@ -84,9 +78,6 @@ async function runStages(opts: IndexerOptions): Promise<void> {
   // a vanished root must abort, not scan to zero files and prune every row
   await assertRootExists(source.root);
 
-  ensureFts(db);
-  ensureViews(db);
-
   const scanned = await stage(progress, sourceId, "scan", async () => {
     const files = await scan(source.root, {
       extensions: config.extensions,
@@ -101,6 +92,7 @@ async function runStages(opts: IndexerOptions): Promise<void> {
       const rows = db
         .select({ absPath: assets.absPath, size: assets.size, mtime: assets.mtime })
         .from(assets)
+        .innerJoin(pictures, eq(pictures.assetId, assets.id))
         .where(eq(assets.sourceId, sourceId))
         .all();
       for (const r of rows) existing.set(r.absPath, { size: r.size, mtime: r.mtime });
@@ -116,51 +108,13 @@ async function runStages(opts: IndexerOptions): Promise<void> {
     };
   });
 
-  const indexed = await stage(progress, sourceId, "hash+meta", async () => {
+  const indexed = await stage(progress, sourceId, "draw", async () => {
     const limit = pLimit(PER_FILE_CONCURRENCY);
     const failures = new FailureLog();
     const rows = await Promise.all(
-      toProcess.map((f) =>
-        limit(async (): Promise<NewAsset | null> => {
-          const buf = await failures.attempt("read", f.relPath, () => readFile(f.absPath));
-          if (!buf) return null;
-          const hashRes = await failures.attempt("hash", f.relPath, () => hashBuffer(buf));
-          if (!hashRes) return null;
-          const [meta, phash, dom] = await Promise.all([
-            failures.attempt("meta", f.relPath, () => getMeta(buf, f.ext)),
-            failures.attempt("phash", f.relPath, () => computePhash(buf, f.ext)),
-            failures.attempt("color", f.relPath, () => dominantColor(buf, f.ext)),
-          ]);
-          const svg = f.ext === "svg" ? parseSvg(buf.toString("utf8")) : null;
-          return {
-            sourceId,
-            absPath: f.absPath,
-            relPath: f.relPath,
-            dir: f.dir,
-            name: f.name,
-            stem: f.stem,
-            ext: f.ext,
-            size: f.size,
-            mtime: Math.round(f.mtime),
-            contentHash: hashRes.content,
-            sha1: hashRes.sha1,
-            width: meta?.width ?? null,
-            height: meta?.height ?? null,
-            category: categorize(f.ext, meta?.width ?? null, meta?.height ?? null),
-            phash: phash ?? null,
-            phashPopcount: phash ? popcountHex(phash) : null,
-            viewBox: svg?.viewBox ?? null,
-            pathsCount: svg?.pathsCount ?? null,
-            commandsCount: svg?.commandsCount ?? null,
-            hasFill: svg?.hasFill ?? null,
-            strokeWidths: svg ? JSON.stringify(svg.strokeWidths) : null,
-            literalColors: svg ? JSON.stringify(svg.literalColors) : null,
-            dominantColor: dom,
-          };
-        }),
-      ),
+      toProcess.map((f) => limit(() => readImage(sourceId, f, failures))),
     );
-    const okRows = rows.filter((r): r is NewAsset => r !== null);
+    const okRows = rows.filter((r): r is IndexedImage => r !== null);
     const detail =
       failures.size === 0
         ? `${okRows.length} files`
@@ -169,7 +123,11 @@ async function runStages(opts: IndexerOptions): Promise<void> {
   });
 
   await stage(progress, sourceId, "upsert", () => {
-    const n = bulkUpsert(db, indexed);
+    const n = bulkUpsert(
+      db,
+      indexed.map((i) => i.asset),
+    );
+    savePictures(db, sourceId, indexed);
     return { result: n, detail: `${n} rows` };
   });
 
@@ -179,26 +137,9 @@ async function runStages(opts: IndexerOptions): Promise<void> {
     return { result: n, detail: `${n} rows` };
   });
 
-  await stage(progress, sourceId, "hygiene", () => {
-    const n = backfillPhashPopcount(db, sourceId);
-    return { result: n, detail: n === 0 ? "up to date" : `${n} backfilled` };
-  });
-
-  await stage(progress, sourceId, "git-author", async () => {
-    if (indexed.length === 0) return { result: 0, detail: "skipped" };
-    const limit = pLimit(GIT_CONCURRENCY);
-    let hits = 0;
-    await Promise.all(
-      indexed.map((a) =>
-        limit(async () => {
-          const author = await gitAuthor(a.absPath);
-          if (!author) return;
-          db.update(assets).set({ author }).where(eq(assets.absPath, a.absPath)).run();
-          hits++;
-        }),
-      ),
-    );
-    return { result: hits, detail: `${hits} attributed` };
+  await stage(progress, sourceId, "arrange", () => {
+    const n = arrangePictures(db, sourceId);
+    return { result: n, detail: `${n} pictures` };
   });
 
   const allAssets: Asset[] = await stage(progress, sourceId, "load", () => {
@@ -209,29 +150,13 @@ async function runStages(opts: IndexerOptions): Promise<void> {
   await stage(progress, sourceId, "usage-scan", async () => {
     const hits = await scanUsages({
       sourceId,
-      codeRoots: [source.root, ...config.codeRoots],
+      codeRoots: [source.root, ...outsideRoots(source.root, config.codeRoots)],
       ignore: config.ignore,
       assets: allAssets,
       maxHitsPerAsset: config.usage.maxHitsPerAsset,
     });
     const n = rebuildUsages(db, sourceId, hits);
     return { result: n, detail: `${n} hits` };
-  });
-
-  await stage(progress, sourceId, "cluster", () => {
-    const exactCopies = hashCluster(
-      allAssets.map((a) => ({ id: a.id, contentHash: a.contentHash, relPath: a.relPath })),
-    );
-    rebuildClusters(db, sourceId, exactCopies);
-    return {
-      result: exactCopies.length,
-      detail: `${exactCopies.length} sets of exact copies`,
-    };
-  });
-
-  await stage(progress, sourceId, "fts", () => {
-    rebuildFts(db);
-    return { result: true, detail: "rebuilt" };
   });
 
   db.update(sources)
@@ -242,6 +167,39 @@ async function runStages(opts: IndexerOptions): Promise<void> {
   const totalMs = Date.now() - runStart;
   progress.done(`(source: ${source.label})`);
   emitStage({ type: "run-end", sourceId, ms: totalMs });
+}
+
+function outsideRoots(root: string, codeRoots: string[]): string[] {
+  return codeRoots
+    .map((path) => resolve(root, path))
+    .filter((path) => path !== root && !path.startsWith(root + sep));
+}
+
+export type IndexedImage = { asset: NewAsset; drawing: Drawing | null };
+
+async function readImage(
+  sourceId: number,
+  file: ScannedFile,
+  failures: FailureLog,
+): Promise<IndexedImage | null> {
+  const buf = await failures.attempt("read", file.relPath, () => readFile(file.absPath));
+  if (!buf) return null;
+  const hash = await failures.attempt("hash", file.relPath, () => hashBuffer(buf));
+  if (!hash) return null;
+  const drawing = await failures.attempt("draw", file.relPath, () => draw(buf, file.ext));
+  const width = drawing?.width ?? null;
+  const height = drawing?.height ?? null;
+  const asset = {
+    ...file,
+    sourceId,
+    mtime: Math.round(file.mtime),
+    contentHash: hash.content,
+    sha1: hash.sha1,
+    width,
+    height,
+    category: categorize(file.ext, width, height),
+  };
+  return { asset, drawing };
 }
 
 type StageOutput<T> = {

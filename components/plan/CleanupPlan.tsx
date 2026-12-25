@@ -103,15 +103,10 @@ export function CleanupPlan({ sourceLabel }: Props) {
 
 function DropPrompt({ empty, sourceLabel }: { empty: boolean; sourceLabel: string }) {
   return (
-    <div className="rounded-sm border border-border-2 border-dashed bg-surface px-4 py-5 text-center">
-      <div className="font-sans text-sm text-text-2">
-        {empty ? `Add actions for ${sourceLabel}` : "Add another action"}
-      </div>
-      <div className="mt-1 font-mono text-xs text-text-3 [text-wrap:pretty]">
-        Open an image that has exact duplicates and click{" "}
-        <span className="rounded-xs bg-sunken px-1 py-px">Add to plan</span>, or select images in
-        the grid and use the floating action bar.
-      </div>
+    <div className="border border-border-2 border-dashed bg-surface px-4 py-5 text-center text-sm text-pretty text-text-3">
+      {empty ? `Nothing planned for ${sourceLabel} yet. ` : ""}
+      Open an image that has copies or no references, then choose “Plan to merge copies” or “Plan to
+      review it”.
     </div>
   );
 }

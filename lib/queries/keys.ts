@@ -1,9 +1,8 @@
 export const qk = {
   sources: ["sources"] as const,
-  tree: (sourceId: number) => ["tree", sourceId] as const,
-  folder: (path: string) => ["folder", path] as const,
-  asset: (id: number) => ["asset", id] as const,
-  usages: (id: number) => ["asset", id, "usages"] as const,
-  exts: (sourceId: number) => ["exts", sourceId] as const,
-  status: ["status"] as const,
+  stock: (sourceId: number) => ["stock", sourceId] as const,
+  thumbs: (sourceId: number) => ["stock", sourceId, "thumbs"] as const,
+  similar: (assetId: number) => ["asset", assetId, "similar"] as const,
+  usages: (assetId: number) => ["asset", assetId, "usages"] as const,
+  known: ["known"] as const,
 };

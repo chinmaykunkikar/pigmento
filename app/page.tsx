@@ -1,111 +1,35 @@
 "use client";
 
-import { useMemo } from "react";
 import { PikaMark } from "@/components/brand/PikaMark";
-import { AssetGrid } from "@/components/grid/AssetGrid";
-import { BreadcrumbBar } from "@/components/grid/BreadcrumbBar";
-import { FolderEmptyState } from "@/components/grid/FolderEmptyState";
-import { LayoutGrid, ScanSearch } from "@/components/icons";
-import { MatchView } from "@/components/match/MatchView";
 import { ErrorState } from "@/components/primitives/ErrorState";
-import { Segmented } from "@/components/primitives/Segmented";
-import { useDebounce } from "@/lib/hooks/useDebounce";
+import { SearchScreen } from "@/components/search/SearchScreen";
 import { useSelectedSource } from "@/lib/hooks/useSelectedSource";
-import { useFolder } from "@/lib/queries/folder";
-import { type ImagesView, useExplorerStore } from "@/lib/store";
+import { useRefreshAfterIndex } from "@/lib/queries/sources";
+import { useStock } from "@/lib/queries/stock";
 
-export default function ImagesPage() {
+export default function Page() {
   const source = useSelectedSource();
-  const imagesView = useExplorerStore((s) => s.imagesView);
-  const setImagesView = useExplorerStore((s) => s.setImagesView);
-  const selectedFolder = useExplorerStore((s) => s.selectedFolder);
-  const search = useExplorerStore((s) => s.search);
-  const extFilter = useExplorerStore((s) => s.extFilter);
-  const unusedOnly = useExplorerStore((s) => s.unusedOnly);
-  const gridSort = useExplorerStore((s) => s.gridSort);
-  const debouncedSearch = useDebounce(search, 200);
-
-  const effectivePath = selectedFolder ?? "";
-  const folder = useFolder({
-    sourceId: source?.id ?? null,
-    path: effectivePath,
-    q: debouncedSearch,
-    exts: extFilter,
-    unusedOnly,
-    sort: gridSort,
-  });
-  const assets = folder.data ?? [];
-  const totalBytes = useMemo(() => assets.reduce((n, a) => n + a.size, 0), [assets]);
-  const assetIds = useMemo(() => assets.map((a) => a.id), [assets]);
-
+  useRefreshAfterIndex(source);
+  const stock = useStock(source?.id ?? 0);
   if (!source) return null;
-
-  const filtered = debouncedSearch.length > 0 || extFilter.length > 0 || unusedOnly;
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-10 flex-shrink-0 items-center gap-2 border-b border-border bg-surface px-4">
-        <Segmented<ImagesView>
-          value={imagesView}
-          onChange={setImagesView}
-          items={[
-            { value: "grid", icon: <LayoutGrid size={12} strokeWidth={1.5} />, label: "Grid" },
-            { value: "match", icon: <ScanSearch size={12} strokeWidth={1.5} />, label: "Match" },
-          ]}
+  if (stock.isError) {
+    return (
+      <div className="m-auto w-full max-w-140 p-8">
+        <ErrorState
+          error={stock.error}
+          title={`Couldn’t load ${source.label}`}
+          onRetry={() => stock.refetch()}
         />
       </div>
-
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        <div
-          className={imagesView === "grid" ? "flex min-h-0 flex-1 flex-col" : "hidden"}
-          aria-hidden={imagesView !== "grid"}
-        >
-          <BreadcrumbBar
-            sourceLabel={source.label}
-            folderPath={effectivePath}
-            assetCount={assets.length}
-            assetIds={assetIds}
-            totalBytes={totalBytes}
-            filtered={filtered}
-            onSelect={(p) => useExplorerStore.getState().setSelectedFolder(p)}
-          />
-          <div className="flex min-h-0 flex-1 flex-col">
-            {folder.isLoading ? (
-              <div className="flex flex-1 flex-col items-center justify-center gap-2 bg-bg">
-                <PikaMark size={20} blink />
-                <span className="font-mono text-xs text-text-3">loading folder…</span>
-              </div>
-            ) : folder.isError ? (
-              <div className="m-4">
-                <ErrorState
-                  error={folder.error}
-                  title="Couldn't load folder"
-                  onRetry={() => folder.refetch()}
-                />
-              </div>
-            ) : assets.length === 0 ? (
-              <FolderEmptyState
-                sourceId={source.id}
-                folderPath={effectivePath}
-                filterActive={filtered}
-              />
-            ) : (
-              <AssetGrid assets={assets} />
-            )}
-          </div>
-        </div>
-
-        <div
-          className={imagesView === "match" ? "flex min-h-0 flex-1 flex-col" : "hidden"}
-          aria-hidden={imagesView !== "match"}
-        >
-          <MatchView
-            sourceId={source.id}
-            sourceLabel={source.label}
-            lastIndexedAt={source.lastIndexedAt}
-          />
-        </div>
+    );
+  }
+  if (!stock.data) {
+    return (
+      <div role="status" className="m-auto flex items-center gap-3 text-lg">
+        <PikaMark size={20} blink />
+        Loading {source.label}…
       </div>
-    </div>
-  );
+    );
+  }
+  return <SearchScreen key={source.id} source={source} stock={stock.data} />;
 }

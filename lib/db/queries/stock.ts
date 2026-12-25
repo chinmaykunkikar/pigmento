@@ -1,0 +1,88 @@
+import { and, asc, eq, sql } from "drizzle-orm";
+import type { Db } from "../client";
+import { assets, pictures, usages } from "../schema";
+
+export type StockImage = {
+  id: number;
+  path: string;
+  hash: string;
+  size: number;
+  width: number | null;
+  height: number | null;
+  uses: number;
+  pale: boolean;
+  across: number;
+  down: number;
+};
+
+export type UsageRow = { path: string; line: number };
+
+export function listStock(db: Db, sourceId: number): StockImage[] {
+  const used = db
+    .select({
+      assetId: usages.assetId,
+      n: sql<number>`COUNT(DISTINCT ${usages.relPath} || ':' || ${usages.line})`.as("n"),
+    })
+    .from(usages)
+    .where(and(eq(usages.sourceId, sourceId), eq(usages.commented, false)))
+    .groupBy(usages.assetId)
+    .as("used");
+  return db
+    .select({
+      id: assets.id,
+      path: assets.relPath,
+      hash: assets.contentHash,
+      size: assets.size,
+      width: assets.width,
+      height: assets.height,
+      uses: sql<number>`COALESCE(${used.n}, 0)`,
+      pale: sql<boolean>`COALESCE(${pictures.pale}, 0)`.mapWith(Boolean),
+      across: sql<number>`COALESCE(${pictures.across}, 9)`,
+      down: sql<number>`COALESCE(${pictures.down}, 9)`,
+    })
+    .from(assets)
+    .leftJoin(pictures, eq(pictures.assetId, assets.id))
+    .leftJoin(used, eq(used.assetId, assets.id))
+    .where(eq(assets.sourceId, sourceId))
+    .orderBy(asc(assets.relPath))
+    .all();
+}
+
+export function listThumbs(db: Db, sourceId: number): { id: number; thumb: Buffer }[] {
+  return db
+    .select({ id: pictures.assetId, thumb: pictures.thumb })
+    .from(pictures)
+    .innerJoin(assets, eq(assets.id, pictures.assetId))
+    .where(eq(assets.sourceId, sourceId))
+    .all();
+}
+
+export function listPackedShapes(db: Db, sourceId: number) {
+  return db
+    .select({
+      id: assets.id,
+      hash: assets.contentHash,
+      name: assets.name,
+      shapes: pictures.shapes,
+    })
+    .from(assets)
+    .innerJoin(pictures, eq(pictures.assetId, assets.id))
+    .where(eq(assets.sourceId, sourceId))
+    .orderBy(asc(assets.relPath))
+    .all();
+}
+
+export function findAsset(db: Db, id: number) {
+  return db.select().from(assets).where(eq(assets.id, id)).get();
+}
+
+export function listUsages(db: Db, assetId: number): UsageRow[] {
+  const path = usages.relPath;
+  const aside = sql`${path} LIKE '%test%' OR ${path} LIKE '%.json' OR ${path} LIKE '%snapshot%'`;
+  return db
+    .selectDistinct({ path, line: usages.line })
+    .from(usages)
+    .where(and(eq(usages.assetId, assetId), eq(usages.commented, false)))
+    .orderBy(aside, asc(path), asc(usages.line))
+    .all();
+}

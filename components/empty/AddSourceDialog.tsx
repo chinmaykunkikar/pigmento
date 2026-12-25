@@ -49,9 +49,7 @@ export function AddSourceDialog({ open, onOpenChange, onAdded }: Props) {
         <Dialog.Overlay className="fixed inset-0 z-50 bg-overlay data-[state=open]:animate-[dialog-overlay-in_220ms_var(--ease-out-quart)] data-[state=closed]:animate-[dialog-overlay-out_160ms_var(--ease-out-quart)]" />
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-110 rounded-md border border-border bg-surface shadow-[0_24px_48px_-24px_rgba(20,20,30,0.25)] [transform:translate(-50%,-50%)] data-[state=open]:animate-[dialog-content-in_220ms_var(--ease-out-quart)] data-[state=closed]:animate-[dialog-content-out_160ms_var(--ease-out-quart)]">
           <div className="flex h-9 items-center justify-between border-b border-border px-3">
-            <Dialog.Title className="text-sm font-semibold text-text">
-              Add local source
-            </Dialog.Title>
+            <Dialog.Title className="text-sm font-semibold text-text">Add a project</Dialog.Title>
             <Dialog.Close asChild>
               <IconBtn label="Close">
                 <X size={14} strokeWidth={1.5} />
@@ -67,7 +65,7 @@ export function AddSourceDialog({ open, onOpenChange, onAdded }: Props) {
               htmlFor="ae-root"
               className="block text-xs font-semibold uppercase tracking-wider text-text-3"
             >
-              Absolute path
+              Folder path
             </label>
             <input
               id="ae-root"
@@ -84,11 +82,11 @@ export function AddSourceDialog({ open, onOpenChange, onAdded }: Props) {
               htmlFor="ae-label"
               className="block pt-1 text-xs font-semibold uppercase tracking-wider text-text-3"
             >
-              Label (optional)
+              Name (optional)
             </label>
             <input
               id="ae-label"
-              placeholder="defaults to folder name"
+              placeholder="the folder’s name"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               onKeyDown={(e) => {
@@ -102,7 +100,7 @@ export function AddSourceDialog({ open, onOpenChange, onAdded }: Props) {
               className="mt-2 flex h-16 cursor-pointer items-center justify-center rounded-sm border border-dashed border-border-2 bg-sunken/60 px-3 text-center text-xs text-text-3 hover:border-accent/40"
             >
               <FolderPlus size={14} strokeWidth={1.5} className="mr-2" />
-              Pick a folder to auto-fill the label
+              Pick a folder to fill in its name
               <input
                 id="ae-dir-picker"
                 type="file"
@@ -126,7 +124,7 @@ export function AddSourceDialog({ open, onOpenChange, onAdded }: Props) {
               <Button variant="ghost">Cancel</Button>
             </Dialog.Close>
             <Button variant="primary" onClick={submit} disabled={!root.trim() || add.isPending}>
-              {add.isPending ? "Indexing…" : "Add + Index"}
+              {add.isPending ? "Adding…" : "Add project"}
             </Button>
           </div>
         </Dialog.Content>

@@ -9,12 +9,12 @@ import { indexerEvents, type StageEvent } from "@/lib/indexer/events";
 import { runIndexer } from "@/lib/indexer/run";
 import { createTestDb, seedSource, type TestDb } from "./helpers/test-db";
 
-vi.mock("@/lib/indexer/fts", async (importOriginal) => {
-  const orig = await importOriginal<typeof import("@/lib/indexer/fts")>();
+vi.mock("@/lib/indexer/usage-store", async (importOriginal) => {
+  const orig = await importOriginal<typeof import("@/lib/indexer/usage-store")>();
   return {
     ...orig,
-    rebuildFts: vi.fn(() => {
-      throw new Error("fts boom");
+    rebuildUsages: vi.fn(() => {
+      throw new Error("usage boom");
     }),
   };
 });
@@ -43,7 +43,9 @@ describe("crash mid-run", () => {
     indexerEvents().on("event", listener);
     cleanups.push(() => indexerEvents().off("event", listener));
 
-    await expect(runIndexer({ db: t.db, source, config, full: true })).rejects.toThrow("fts boom");
+    await expect(runIndexer({ db: t.db, source, config, full: true })).rejects.toThrow(
+      "usage boom",
+    );
 
     // everything persisted before the crashing stage is still readable
     const rows = t.db.select().from(schema.assets).all();
@@ -56,13 +58,13 @@ describe("crash mid-run", () => {
       .where(eq(schema.indexRuns.sourceId, source.id))
       .get();
     expect(run?.status).toBe("error");
-    expect(run?.error).toBe("fts boom");
+    expect(run?.error).toBe("usage boom");
     expect(run?.endedAt).toBeTruthy();
 
     const runError = events.find((e) => e.type === "run-error");
     expect(runError).toBeDefined();
     if (runError?.type === "run-error") {
-      expect(runError.error).toBe("fts boom");
+      expect(runError.error).toBe("usage boom");
     }
   });
 });

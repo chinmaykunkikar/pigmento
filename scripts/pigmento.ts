@@ -7,7 +7,8 @@ import { countAssets } from "@/lib/db/queries/assets";
 import { addSource, listSources } from "@/lib/db/queries/sources";
 import { runIndexer } from "@/lib/indexer/run";
 import { isAllowedExt } from "@/lib/match/ext";
-import { matchFile } from "@/lib/match/find";
+import { PictureProblem, type Problem, type RankedImage, rankMatches } from "@/lib/match/find";
+import type { VerdictKind } from "@/lib/match/verdict";
 import { runInit } from "@/lib/mcp/init";
 import { readToolLogTail } from "@/lib/mcp/log";
 import { repoRootOf } from "@/lib/mcp/repo";
@@ -16,6 +17,12 @@ import { version } from "@/lib/version";
 
 const out = (s: string) => process.stdout.write(`${s}\n`);
 const err = (s: string) => process.stderr.write(`${s}\n`);
+
+const PROBLEMS: Record<Problem, string> = {
+  blank: "that image is blank, so there is nothing to compare",
+  unreadable: "that file couldn't be read as an image",
+  "empty-project": "no images in the index. run `pnpm pigmento index` first",
+};
 
 const program = new Command();
 
@@ -36,9 +43,14 @@ program
       err("no sources configured. run `pnpm pigmento source add <path>` first");
       process.exit(1);
     }
+    let failed = 0;
     for (const source of srcs) {
-      await runIndexer({ db, source, config, full: opts.full });
+      await runIndexer({ db, source, config, full: opts.full }).catch((e: Error) => {
+        failed += 1;
+        err(`${source.label}: ${e.message}`);
+      });
     }
+    if (failed > 0) process.exit(1);
   });
 
 program
@@ -113,9 +125,9 @@ program
   .command("match <file>")
   .description("Find matches for a file in an indexed source")
   .option("-s, --source <id>", "source id (defaults to first source)")
-  .option("-t, --threshold <n>", "pHash Δ ceiling for near matches (0–20, default 12)", "12")
+  .option("-n, --top <n>", "how many files to list", "10")
   .option("--json", "machine-readable output", false)
-  .action(async (file: string, opts: { source?: string; threshold: string; json: boolean }) => {
+  .action(async (file: string, opts: { source?: string; top: string; json: boolean }) => {
     const abs = resolve(file);
     const st = await stat(abs).catch(() => null);
     if (!st?.isFile()) {
@@ -135,50 +147,24 @@ program
       process.exit(1);
     }
 
-    const thresholdRaw = Number(opts.threshold);
-    if (!Number.isInteger(thresholdRaw) || thresholdRaw < 0 || thresholdRaw > 20) {
-      err("--threshold must be an integer between 0 and 20");
+    const top = Number(opts.top);
+    if (!Number.isInteger(top) || top < 1 || top > 50) {
+      err("--top must be an integer between 1 and 50");
       process.exit(1);
     }
 
     const buf = await readFile(abs);
-    const { signature, buckets: rawBuckets } = await matchFile(db, source.id, buf, basename(abs));
-    const buckets = {
-      ...rawBuckets,
-      near: rawBuckets.near.filter((m) => m.hamming <= thresholdRaw),
-    };
-
+    const found = await rankMatches(db, source, buf, basename(abs), top).catch((e) => {
+      if (!(e instanceof PictureProblem)) throw e;
+      err(PROBLEMS[e.problem]);
+      process.exit(1);
+    });
     if (opts.json) {
-      out(JSON.stringify({ signature, threshold: thresholdRaw, buckets }, null, 2));
+      out(JSON.stringify(found, null, 2));
       return;
     }
-
-    out(`${signature.name}  (${source.label})`);
-    out(`  sha1      ${signature.sha1}`);
-    out(`  content   ${signature.contentHash}`);
-    if (signature.phash) out(`  phash     ${signature.phash}`);
-    if (signature.width && signature.height) {
-      out(`  bounding  ${signature.width} × ${signature.height}`);
-    }
-    if (signature.dominantColor) out(`  dominant  ${signature.dominantColor}`);
-
-    printBucket(
-      "Exact content match",
-      buckets.exact.map((m) => `${refs(m.usageCount)}  ${m.relPath}`),
-    );
-    printBucket(
-      `Near matches (pHash Δ ≤ ${thresholdRaw})`,
-      buckets.near.map(
-        (m) => `Δ${String(m.hamming).padStart(2)}  ${m.pct}%  ${refs(m.usageCount)}  ${m.relPath}`,
-      ),
-    );
-    printBucket(
-      "Name clusters",
-      buckets.name.map(
-        (m) =>
-          `${Math.round(m.score * 100)}%  ${refs(m.usageCount)}  [${m.sharedTokens.join(" ")}]  ${m.relPath}`,
-      ),
-    );
+    out(headline(found.verdict, source.label));
+    for (const m of found.matches) out(row(m));
   });
 
 program
@@ -199,14 +185,15 @@ function refs(n: number): string {
   return `${String(n).padStart(3)} ref${n === 1 ? " " : "s"}`;
 }
 
-function printBucket(label: string, rows: string[]) {
-  out("");
-  if (rows.length === 0) {
-    out(`${label}: -`);
-    return;
-  }
-  out(`${label}: ${rows.length}`);
-  for (const r of rows) out(`  ${r}`);
+function headline(verdict: VerdictKind, project: string): string {
+  if (verdict === "same") return `${project} already has it`;
+  if (verdict === "near") return `${project} has one very like it`;
+  if (verdict === "none") return `No clear match in ${project}. Nearest shapes:`;
+  return `${project} may have it`;
+}
+
+function row({ score, usageCount, relPath }: RankedImage): string {
+  return `  ${String(Math.round(score * 100)).padStart(3)}%  ${refs(usageCount)}  ${relPath}`;
 }
 
 program.parseAsync(process.argv).catch((e) => {

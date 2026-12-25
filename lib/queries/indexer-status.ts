@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { StageEvent } from "@/lib/indexer/events";
+import { qk } from "./keys";
 
 export type StageStatus = "pending" | "active" | "done";
 
@@ -35,15 +36,14 @@ export type IndexerRun = {
 };
 
 const PIPELINE: { key: string; label: string }[] = [
-  { key: "scan", label: "Walk filesystem" },
-  { key: "diff", label: "Filter changes" },
-  { key: "hash+meta", label: "Hash + metadata" },
-  { key: "upsert", label: "Persist" },
-  { key: "delete-missing", label: "Prune missing" },
-  { key: "git-author", label: "Git authorship" },
-  { key: "usage-scan", label: "Reference graph" },
-  { key: "cluster", label: "Clustering" },
-  { key: "fts", label: "Search index" },
+  { key: "scan", label: "Find the images" },
+  { key: "diff", label: "See what changed" },
+  { key: "draw", label: "Read each image" },
+  { key: "upsert", label: "Save them" },
+  { key: "delete-missing", label: "Forget deleted files" },
+  { key: "arrange", label: "Put them in order" },
+  { key: "load", label: "Check the list" },
+  { key: "usage-scan", label: "Find where each one is used" },
 ];
 
 const LOG_MAX = 14;
@@ -155,8 +155,7 @@ export function useIndexerStatus(): IndexerRun | null {
       }
 
       if (ev.type === "run-end") {
-        // data only changes when the indexer writes, so refetch everything now
-        qc.invalidateQueries();
+        qc.invalidateQueries({ queryKey: qk.sources });
         setRun((prev) => {
           if (!prev) return prev;
           const stages = prev.stages.map(

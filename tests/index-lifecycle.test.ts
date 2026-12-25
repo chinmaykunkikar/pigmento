@@ -120,7 +120,7 @@ describe("runIndexer lifecycle", () => {
     await runIndexer({ db: t.db, source, config, full: true });
     const first = t.db.select().from(schema.assets).all();
     expect(first).toHaveLength(2);
-    expect(first.every((r) => r.phashPopcount !== null)).toBe(true);
+    expect(t.db.select().from(schema.pictures).all()).toHaveLength(2);
 
     await runIndexer({ db: t.db, source, config, full: true });
     const second = t.db.select().from(schema.assets).all();
@@ -136,6 +136,16 @@ describe("runIndexer lifecycle", () => {
     const runs = t.db.select().from(schema.indexRuns).all();
     expect(runs).toHaveLength(3);
     expect(runs.every((r) => r.status === "done")).toBe(true);
+  });
+
+  it("draws unchanged images again when their picture is missing", async () => {
+    const t = makeDb();
+    const dir = makeSourceDir(["house.svg", "bolt.svg"]);
+    const source = seedSource(t.db, dir);
+    await runIndexer({ db: t.db, source, config, full: true, progressWrite: () => {} });
+    t.db.delete(schema.pictures).run();
+    await runIndexer({ db: t.db, source, config, full: false, progressWrite: () => {} });
+    expect(t.db.select().from(schema.pictures).all()).toHaveLength(2);
   });
 
   it("refuses to start while another run holds the sentinel", () => {
@@ -195,15 +205,16 @@ describe("runIndexer lifecycle", () => {
     expect(rows).toHaveLength(2);
     const garbage = rows.find((r) => r.name === "garbage.svg");
     expect(garbage).toBeDefined();
-    expect(garbage?.phash).toBeNull();
+    expect(garbage?.width).toBeNull();
+    expect(t.db.select().from(schema.pictures).all()).toHaveLength(1);
 
-    const hashStage = events.find(
-      (e) => e.type === "stage-end" && e.stage === "hash+meta" && e.failures,
+    const drawStage = events.find(
+      (e) => e.type === "stage-end" && e.stage === "draw" && e.failures,
     );
-    expect(hashStage).toBeDefined();
-    if (hashStage?.type === "stage-end") {
-      expect(hashStage.failures?.some((f) => f.file === "garbage.svg")).toBe(true);
-      expect(hashStage.detail).toContain("failed");
+    expect(drawStage).toBeDefined();
+    if (drawStage?.type === "stage-end") {
+      expect(drawStage.failures?.some((f) => f.file === "garbage.svg")).toBe(true);
+      expect(drawStage.detail).toContain("failed");
     }
   });
 });
