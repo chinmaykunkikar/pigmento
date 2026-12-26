@@ -51,9 +51,12 @@ export function stillThere({ view }: Stop, book: Book): boolean {
 export const colourful = (hexes: (string | null | undefined)[]) =>
   new Set(hexes.filter((hex) => typeof hex === "string"));
 
-function listed(of: ListKey, { byKind, skipping, missing, idle }: Book): Set<string> {
+function listed(of: ListKey, { byKind, skipping, missing, repeats, idle }: Book): Set<string> {
   if (of === "skips") return colourful(skipping.map(({ hex }) => hex));
   if (of === "missing") return colourful(missing.map(({ hex }) => hex));
+  if (of === "repeats") {
+    return colourful(repeats.flatMap(({ hex, others }) => [hex, ...others.map((o) => o.hex)]));
+  }
   if (of === "idle") return colourful(idle.map(({ hex }) => hex));
   return colourful(byKind[of].map(({ hex }) => hex));
 }

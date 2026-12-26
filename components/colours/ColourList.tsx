@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { type Book, fileName, fixesIn, type ListKey, skipKey } from "@/lib/colour/book";
 import type { PaletteColour } from "@/lib/colour/palette";
 import { grouped } from "@/lib/colour/project";
+import type { Repeat } from "@/lib/colour/repeats";
 import type { Colours } from "@/lib/colour/useColours";
 import type { View } from "@/lib/colour/views";
 import { listText, usesText } from "@/lib/colour/wording";
@@ -50,7 +51,26 @@ function skipLine(colour: PaletteColour): Line {
   };
 }
 
-function linesFor(list: ListKey, { byKind, skipping, missing, idle }: Book): Line[] {
+function repeatLine({ name, hex, uses, others }: Repeat): Line {
+  return {
+    key: name,
+    hexes: [hex, ...others.map((other) => other.hex)],
+    title: (
+      <>
+        {name}
+        {others.map((other) => (
+          <span key={other.name} className="block text-text-3">
+            {other.name}
+          </span>
+        ))}
+      </>
+    ),
+    note: `keep the first, ${usesText(uses)}`,
+    view: opens(hex),
+  };
+}
+
+function linesFor(list: ListKey, { byKind, skipping, missing, repeats, idle }: Book): Line[] {
   if (list === "skips") return skipping.map(skipLine);
   if (list === "missing") {
     return missing.map(({ name, closest, hex, places }) => ({
@@ -66,6 +86,7 @@ function linesFor(list: ListKey, { byKind, skipping, missing, idle }: Book): Lin
       view: { type: "missing", name },
     }));
   }
+  if (list === "repeats") return repeats.map(repeatLine);
   if (list === "idle") {
     return idle.map(({ name, hex, file, line }) => ({
       key: name,
@@ -77,7 +98,7 @@ function linesFor(list: ListKey, { byKind, skipping, missing, idle }: Book): Lin
   return byKind[list].map(colourLine);
 }
 
-const PLANNED: ListKey[] = ["drift", "skips", "missing", "idle"];
+const PLANNED: ListKey[] = ["drift", "skips", "missing", "repeats", "idle"];
 
 export function ColourList({ colours, list }: { colours: Colours; list: ListKey }) {
   const { book, top, open, skipped, skip, briefFor, merge } = colours;

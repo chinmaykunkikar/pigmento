@@ -96,6 +96,31 @@ function missingBrief(project: string, book: Book, skipped: Set<string>): string
   ].join("\n");
 }
 
+function repeatsBrief(project: string, { repeats }: Book, skipped: Set<string>): string | null {
+  const kept = repeats.filter(({ name }) => !skipped.has(skipKey("repeats", name)));
+  if (kept.length === 0) return null;
+  const inSass = kept.some(({ name }) => /^[$@]/.test(name));
+  return [
+    `# Point repeated colour names at one in ${project}`,
+    "",
+    "The project defines the same colour under more than one name. Point each repeat at the name used most. Nothing anyone can see should change.",
+    "",
+    ...section("## Rules\n", [
+      "- Read AGENTS.md, CLAUDE.md or CONTRIBUTING.md first if the project has them, and work on a new branch.",
+      "- Change only the value on the lines below. Keep every name, and leave the places that use them as they are. Line numbers are from before you start.",
+      "- Check that the name you point at is loaded everywhere the other one is. If it isn't, leave that line and tell me.",
+      ...(inSass ? ["- A Sass name has to be defined above the line that points at it."] : []),
+    ]),
+    ...kept.flatMap(({ name, hex, others, ...place }) =>
+      section(
+        `## Point these at ${written(name)} (${hex}, defined at ${at(place)})\n`,
+        others.flatMap(({ places }) => places.map(lineOf)),
+      ),
+    ),
+    ...section("## When you are done\n", WHEN_DONE),
+  ].join("\n");
+}
+
 function idleBrief(project: string, { idle }: Book, skipped: Set<string>): string | null {
   const names = idle.filter(({ name }) => !skipped.has(skipKey("idle", name)));
   if (names.length === 0) return null;
@@ -123,6 +148,7 @@ const BRIEFS: Partial<Record<ListKey, typeof driftBrief>> = {
   drift: driftBrief,
   skips: skipsBrief,
   missing: missingBrief,
+  repeats: repeatsBrief,
   idle: idleBrief,
 };
 

@@ -1,7 +1,7 @@
 import type { MissingName, Palette, PaletteColour, PaletteName, TypedPlace } from "./palette";
 import type { ColourKind } from "./sort";
 
-export type ListKey = ColourKind | "skips" | "missing" | "idle";
+export type ListKey = ColourKind | "skips" | "missing" | "repeats" | "idle";
 export type Fix = TypedPlace & { fix: string };
 
 export type Book = Palette & {
@@ -10,6 +10,7 @@ export type Book = Palette & {
   skipping: PaletteColour[];
   fixes: Fix[];
   missingPlaces: number;
+  repeatCount: number;
 };
 
 const hasFix = (place: TypedPlace): place is Fix => place.fix !== undefined;
@@ -30,6 +31,7 @@ export function openBook(palette: Palette): Book {
     skipping,
     fixes: skipping.flatMap(fixesIn),
     missingPlaces: palette.missing.reduce((sum, { places }) => sum + places.length, 0),
+    repeatCount: palette.repeats.reduce((sum, { others }) => sum + others.length, 0),
   };
 }
 

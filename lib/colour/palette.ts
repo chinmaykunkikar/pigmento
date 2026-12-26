@@ -2,6 +2,7 @@ import { posix } from "node:path";
 import { closestName, idleNames, missingNames } from "./missing";
 import { grouped, type Project } from "./project";
 import type { Aside, NameUse, Role, Written } from "./reading";
+import { findRepeats, type Repeat } from "./repeats";
 import { type ColourKind, type Near, nameFor, type Sorted, sortColours } from "./sort";
 import { mayBeFor } from "./swap";
 import type { TokenName } from "./tokens";
@@ -55,6 +56,7 @@ export type Palette = {
   colours: PaletteColour[];
   missing: MissingName[];
   idle: IdleName[];
+  repeats: Repeat[];
   aside: SetAside[];
   asideCount: number;
 };
@@ -179,6 +181,7 @@ export function buildPalette(project: Project, codeAt: CodeAt): Palette {
     colours: colours.map(describe),
     missing: missingIn(project, sorted, codeAt),
     idle: idleIn(project, sorted),
+    repeats: findRepeats(project, tokens, codeAt),
     ...asideIn(project),
   };
 }
