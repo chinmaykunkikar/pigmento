@@ -1,15 +1,30 @@
 import assert from "node:assert/strict";
-import { execFileSync, execSync, spawn } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { execFile, execFileSync, execSync, spawnSync } from "node:child_process";
+import {
+  appendFileSync,
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 
-const PORT = 9987;
 const root = resolve(import.meta.dirname, "..");
-const packed = resolve(process.argv[2] ?? root);
+const given = process.argv.slice(2);
+const bundles = given[0] === "--bundles" ? resolve(given[1]) : null;
+const PORT = bundles ? 9988 : 9987;
 const work = mkdtempSync(join(tmpdir(), "pigmento-smoke-"));
-const project = join(work, "shop");
-const env = { ...process.env, PIGMENTO_HOME: join(work, "home") };
+const user = join(work, "user");
+const project = join(user, "shop");
+const env = bundles
+  ? { HOME: user, PATH: "/usr/bin:/bin:/usr/sbin" }
+  : { ...process.env, PIGMENTO_HOME: join(user, ".pigmento") };
 
 mkdirSync(join(project, "icons"), { recursive: true });
 for (const name of ["house.svg", "bolt.svg"]) {
@@ -21,39 +36,38 @@ writeFileSync(join(project, "app.ts"), 'import "./icons/house.svg";\n');
 writeFileSync(join(project, "package.json"), '{ "name": "shop" }\n');
 writeFileSync(join(project, "app.css"), ".a { color: #b00020 }\n");
 
-const tarball = packed.endsWith(".tgz")
-  ? packed
-  : join(packed, readdirSync(packed).find((f) => f.endsWith(".tgz")) ?? "missing.tgz");
-execSync("npm init -y", { cwd: work, stdio: "ignore" });
-execSync(`npm install --no-audit --no-fund "${tarball}"`, { cwd: work, stdio: "inherit" });
+const [command, ...first] = bundles
+  ? installFrom(bundles)
+  : installPackage(resolve(given[0] ?? root));
+const pigmento = (args, cwd = project) =>
+  execFileSync(command, [...first, ...args], { cwd, env, encoding: "utf8" });
+const isUp = () =>
+  fetch(`http://127.0.0.1:${PORT}/api/page`).then(
+    (res) => res.ok,
+    () => false,
+  );
 
-const cli = join(work, "node_modules/pigmento/dist/cli.js");
 const variant = join(root, "tests/fixtures/svg/house-variant.svg");
-const matched = JSON.parse(
-  execFileSync(process.execPath, [cli, "match", variant, "--json"], {
-    cwd: project,
-    env,
-    encoding: "utf8",
-  }),
-);
+const matched = JSON.parse(pigmento(["match", variant, "--json"]));
 assert.equal(matched.matches[0].relPath, "icons/house.svg");
 assert.equal(matched.matches[0].usageCount, 1);
 
-const page = spawn(process.execPath, [cli, "--no-browser", "--port", String(PORT)], {
-  cwd: project,
-  env,
-  stdio: ["ignore", "pipe", "inherit"],
-});
-let printed = "";
-page.stdout.on("data", (data) => {
-  printed += data;
-});
+const start = ["--no-browser", "--port", String(PORT)];
 try {
-  const until = Date.now() + 30_000;
-  while (!printed.includes("?project=")) {
-    assert.ok(Date.now() < until && page.exitCode === null, `the page did not start: ${printed}`);
-    await new Promise((next) => setTimeout(next, 100));
-  }
+  const twice = [start, start].map((args) =>
+    promisify(execFile)(command, [...first, ...args], { cwd: project, env }),
+  );
+  for (const { stdout } of await Promise.all(twice)) assert.match(stdout, /:\d+\/\?project=1\n/);
+  pigmento(["stop"]);
+  assert.equal(await isUp(), false, "two starts at once leave a page nobody can stop");
+
+  assert.match(pigmento(start), /shop is open at\s+http:\/\/localhost:\d+\/\?project=1\n/);
+  assert.match(pigmento(["--no-browser"]), /localhost:\d+\/\?project=1\n/);
+  assert.match(
+    pigmento(["--no-browser"], user),
+    /Pigmento is open at\s+http:\/\/localhost:\d+\/\n/,
+  );
+
   const get = async (path) => {
     const res = await fetch(`http://127.0.0.1:${PORT}${path}`);
     assert.equal(res.status, 200, path);
@@ -83,10 +97,70 @@ try {
     }),
   });
   assert.equal(saved.status, 200);
-  const plan = execFileSync(process.execPath, [cli, "plan"], { cwd: project, env });
-  assert.match(plan.toString(), /Delete:\n- `icons\/old\/house\.svg`/);
+  assert.match(pigmento(["plan"]), /Delete:\n- `icons\/old\/house\.svg`/);
+  if (bundles) {
+    installFrom(bundles);
+    assert.equal(await isUp(), false, "an update leaves the old page running");
+    assert.match(pigmento(["status"]), /shop/);
+    refuseDamaged(bundles);
+    refuseToReplace(bundles);
+    assert.match(pigmento(start), /\?project=1\n/);
+  }
 } finally {
-  page.kill();
+  pigmento(["stop"]);
 }
-process.stdout.write(`pigmento works on ${process.platform} with node ${process.version}\n`);
+assert.equal(await isUp(), false);
+assert.match(pigmento(["stop"]), /isn’t running/);
+const how = bundles ? "the installer" : `node ${process.version}`;
+process.stdout.write(`pigmento works on ${process.platform} with ${how}\n`);
 process.exit(0);
+
+function installPackage(packed) {
+  const tarball = packed.endsWith(".tgz")
+    ? packed
+    : join(packed, readdirSync(packed).find((f) => f.endsWith(".tgz")) ?? "missing.tgz");
+  execSync("npm init -y", { cwd: work, stdio: "ignore" });
+  execSync(`npm install --no-audit --no-fund "${tarball}"`, { cwd: work, stdio: "inherit" });
+  return [process.execPath, join(work, "node_modules/pigmento/dist/cli.js")];
+}
+
+function runInstaller(folder, more = {}) {
+  return spawnSync("sh", [join(folder, "install.sh")], {
+    env: { ...env, PIGMENTO_DOWNLOADS: pathToFileURL(folder).href, ...more },
+    encoding: "utf8",
+  });
+}
+
+function installFrom(folder) {
+  const { status, stderr } = runInstaller(folder);
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(
+    readdirSync(join(user, ".pigmento")).filter((name) => name.startsWith("new")),
+    [],
+  );
+  return [join(user, ".local/bin/pigmento")];
+}
+
+function refuseDamaged(folder) {
+  const damaged = join(work, "damaged");
+  cpSync(folder, damaged, { recursive: true });
+  for (const name of readdirSync(damaged)) {
+    if (name.endsWith(".gz")) appendFileSync(join(damaged, name), "x");
+  }
+  const { status, stderr } = runInstaller(damaged);
+  assert.equal(status, 1);
+  assert.match(stderr, /arrived damaged/);
+  assert.ok(existsSync(join(user, ".pigmento/app/bin/node")));
+}
+
+function refuseToReplace(folder) {
+  const theirs = join(work, "code");
+  mkdirSync(join(theirs, "app"), { recursive: true });
+  writeFileSync(join(theirs, "app/notes.txt"), "keep me");
+  const taken = runInstaller(folder, { PIGMENTO_HOME: theirs });
+  assert.match(taken.stderr, /code\/app is already there/);
+  assert.ok(existsSync(join(theirs, "app/notes.txt")));
+
+  const linked = runInstaller(folder, { PIGMENTO_HOME: join(work, "elsewhere") });
+  assert.match(linked.stderr, /\.local\/bin\/pigmento is already there/);
+}

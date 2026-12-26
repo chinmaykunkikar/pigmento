@@ -231,15 +231,19 @@ The page and `find_colour` both answer through `answerFor`. The name for each jo
 
 Known gaps: Tailwind's default palette classes (`bg-red-500`), and uses of colours that a JS theme file exports.
 
-## The npm package
+## The npm package and the downloads
 
-`npx pigmento` is `dist/cli.js` plus `dist/app`, a standalone Next build that `scripts/open.ts` starts on 127.0.0.1. `npm pack` builds both (`scripts/build-cli.mjs`).
+`npx pigmento` is `dist/cli.js` plus `dist/app`, a standalone Next build that `scripts/page.ts` starts on 127.0.0.1. `npm pack` builds both (`scripts/build-cli.mjs`).
+
+The page runs in the background, one per `PIGMENTO_HOME`. `page.json` there holds its port and process id, and `page.log` what it printed. A process is stopped only when the page on that port reports the same id, so an old `page.json` can never end something else. A page left over from another version is replaced on the next `pigmento`. API routes load a project's config with `loadOwnConfig`, never `loadConfig`: any account on the computer can call them, and a config file is code.
+
+`install.sh` is for people without Node, on macOS and Linux. `scripts/bundle.mjs` builds what it downloads: the npm package, its dependencies and a Node binary for each system, plus `SHA256SUMS`. It installs to `~/.pigmento/app` and links `~/.local/bin/pigmento`. It never edits shell settings. To release, run it on a Mac and attach everything in `bundles/` to the GitHub release; `install.sh` always takes the latest published one. Raise `NODE` in `bundle.mjs` with each release.
 
 - `dependencies` is what a user's machine installs. Anything only the page needs goes in `devDependencies`, because the page ships prebuilt.
 - `sharp` and `better-sqlite3` are never copied into `dist/app`; npm installs them for the user's machine.
 - No dependency may need an install script: npm 12 blocks them, and `npx pigmento` would not start.
 - `proxy.ts` refuses API requests from other websites and other hosts. Keep it: the API can read any project folder.
-- Nothing runs on GitHub for a PR or on `master`. Before publishing, run `node scripts/smoke.mjs <package.tgz>` by hand. Publish only when Chinmay says so.
+- Nothing runs on GitHub for a PR or on `master`. Before publishing, run `node scripts/smoke.mjs <package.tgz>` and `node scripts/smoke.mjs --bundles bundles` by hand. Publish only when Chinmay says so.
 
 ## Commands
 
@@ -247,7 +251,7 @@ Known gaps: Tailwind's default palette classes (`bg-red-500`), and uses of colou
 - `pnpm build && pnpm start`
 - `pnpm index` — `tsx scripts/pigmento.ts index`
 - `pnpm index:full` — drop caches, re-scan everything
-- `pnpm pigmento <cmd>` — general CLI (`status`, `source add <path>`, `source remove <id>`, `match <file>`, `plan`, `check`, `mcp`, `init`)
+- `pnpm pigmento <cmd>` — general CLI (`stop`, `status`, `source add <path>`, `source remove <id>`, `match <file>`, `plan`, `check`, `mcp`, `init`)
 - `pnpm db:generate` — drizzle-kit generate (new migration from schema diff)
 - `pnpm db:studio` — drizzle-kit studio (web UI for inspecting DB)
 - `pnpm typecheck` — `tsc --noEmit`

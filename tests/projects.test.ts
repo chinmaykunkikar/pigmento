@@ -1,8 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, parse } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadConfig } from "@/lib/config/load";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadConfig, loadOwnConfig } from "@/lib/config/load";
 import { listSources } from "@/lib/db/queries/sources";
 import * as schema from "@/lib/db/schema";
 import { acquireRun, completeRun } from "@/lib/indexer/run-registry";
@@ -75,6 +75,14 @@ describe("project settings", () => {
       'import type { Config } from "./anywhere";\nexport default { extensions: ["png"] } satisfies Partial<Config>;\n',
     );
     expect((await loadConfig(dir)).extensions).toEqual(["png"]);
+  });
+
+  it.skipIf(!process.getuid)("doesn't let the page run a file from another account", async () => {
+    writeFileSync(join(dir, "pigmento.config.ts"), 'export default { extensions: ["png"] };\n');
+    expect((await loadOwnConfig(dir)).extensions).toEqual(["png"]);
+    const me = vi.spyOn(process, "getuid").mockReturnValue(424_242);
+    await expect(loadOwnConfig(dir)).rejects.toThrow("belongs to another account");
+    me.mockRestore();
   });
 });
 

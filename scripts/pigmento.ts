@@ -28,7 +28,7 @@ import { listSets } from "@/lib/tidy/sets";
 import { isUnfinished } from "@/lib/tidy/status";
 import { version } from "@/lib/version";
 import { checkBranch } from "./check";
-import { HOW_TO_ADD_ANYWAY, openPage } from "./open";
+import { closePage, HOW_TO_ADD_ANYWAY, openPage } from "./open";
 
 const out = (s: string) => process.stdout.write(`${s}\n`);
 const err = (s: string) => process.stderr.write(`${s}\n`);
@@ -53,6 +53,8 @@ program
   .option("--no-browser", "print the address instead of opening it")
   .option("--anyway", "add the folder even if it doesn't look like a project", false)
   .action(openPage);
+
+program.command("stop").description("Stop the page that runs in the background").action(closePage);
 
 program
   .command("index")
