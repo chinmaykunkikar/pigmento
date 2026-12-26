@@ -34,8 +34,8 @@ export function useRefreshAfterIndex(source: Source | null): void {
 export function useAddSource() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { root: string; label?: string }) =>
-      apiPost<Source, { root: string; label?: string }>("/api/sources", input),
+    mutationFn: (input: { root: string; anyway?: boolean }) =>
+      apiPost<Source, { root: string; anyway?: boolean }>("/api/sources", input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.sources });
     },

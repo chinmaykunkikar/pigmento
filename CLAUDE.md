@@ -120,7 +120,7 @@ Indexer (lib/indexer/, scripts/pigmento.ts)
 ```
 
 - **UI imports from `lib/db/` and `lib/indexer/` are type-only** (`import type`). Runtime data flows exclusively via TanStack Query → `app/api/**`.
-- **Only the indexer scans the source tree.** API handlers may `stat` a path to validate it, serve a single asset via `/api/preview/:id`, and read the code lines the index already points at (`/api/tidy`); none of them walk directories.
+- **Only the indexer scans the source tree.** API handlers may `stat` a path to validate it, serve a single asset via `/api/preview/:id`, and read the code lines the index already points at (`/api/tidy`); none of them walk directories. The exception is finding a project to add (`/api/projects`, `/api/folders`), which reads folder names and dates, never what is in a file.
 - **One writer:** the indexer (assets, pictures, usages, palettes, `index_runs`), plus `lib/projects.ts` for adding and removing projects. The user's choices about copies (`decisions`) are the exception: `POST /api/tidy` saves them, and the indexer adds what is left to do. Nothing changes images or code in the user's repo; a merge leaves Pigmento as text for the user's agent. The only thing Pigmento writes into a repo is the block `pigmento init` adds to `CLAUDE.md` / `AGENTS.md`. The page, CLI and MCP server share one index, `~/.pigmento/pigmento.db` (`PIGMENTO_HOME` moves it).
 - **Cross-process exclusion lives in SQLite.** The `index_runs` partial unique index is the lock; the in-process `globalThis` registry holds live handles only. Never add a JS-only guard for something a second process can race.
 - **Every UI-facing query must hit an index.** Drizzle gives you type-safe query builders; if the compiled SQL has an unindexed scan on a >1k-row table, it's a bug.
@@ -156,14 +156,15 @@ Indexer (lib/indexer/, scripts/pigmento.ts)
 
 `useExplorerStore` (`lib/store.ts`) keeps what survives a reload: the selected project, in `localStorage` under `pigmento:ui` (and, once, the merges carried over from the cleanup plan of older versions). Choices about copies are in the database. What is on screen (the trail of views, the chosen image, the overlay) lives in `lib/search/useSearch.ts` and is never saved. Every async step there checks `turn`, so an older answer can't replace a newer one. The Colours tab has its own trail in `lib/colour/views.ts`: pure functions, used by `useColours`.
 
-## "Add source" UX
+## Adding a project
 
-Three entry points, all supported:
-1. **Drag a folder onto the EmptyState** (webkitdirectory input via a hidden `<input type="file" webkitdirectory>`)
-2. **Paste an absolute path** into a text input, validated server-side
-3. **CLI**: `pigmento source add <path> [--label <name>]`
+`ProjectPicker` is the one place to add a project, in a dialog (`AddProject`) and on the first-run screen (`FirstProject`).
 
-All three funnel into `POST /api/sources` which resolves + validates + kicks off an index.
+- `lib/find-projects.ts` lists folders with a `.git` or a `package.json`: three levels down from the home folder, and beside projects that were already added. It skips Desktop, Documents, Downloads and the like, because looking there makes macOS ask for permission. Git worktrees are left out until someone searches for them.
+- A text that starts with `/`, `~` or a drive letter is a path. `/api/folders` completes it.
+- `lib/choose-folder.ts` opens the macOS folder window from the server, which knows the real path. Never use a folder input in the page: browsers hide the path and ask to upload every file.
+- `requireProject` guards every way in (the page, the terminal, the MCP server). A folder that holds other projects, or has no sign of being one, is refused with a 409; the page asks, and `--anyway` or "Add it anyway" adds it. Folders that were added before are never asked about again.
+- Everything ends in `POST /api/sources`, which starts reading the folder. From the terminal: `pigmento [folder]`, or `pigmento source add <path>`.
 
 ## Directory layout
 
@@ -179,12 +180,14 @@ components/
   search/           The page: bar, tabs, wall, matches, overlay, panel
   colours/          The Colours tab: wall, answers, lists, the merge
   tidy/             Tidying up copies: the round, the hand-over, the ending
-  empty/ indexing/ brand/ primitives/
+  projects/         Choosing a project: the picker, its dialog, the first-run screen
+  indexing/ brand/ primitives/
 lib/
   search/           Names, groups, views, wording, keyboard, picture input
   colour/           Reading colours from code, sorting, answers, wording, plans, the trail
   wall/             Canvas walls: the icon grid, the colour treemap, saving a picture
   git/              What a branch adds and removes
+  picker/           The rows of the project picker and its keyboard
   hooks/            useSelectedSource, useBatches, useCopying
   config/           zod schema + jiti loader
   db/

@@ -6,11 +6,11 @@ import { type IndexerRun, useIndexerStatus } from "@/lib/queries/indexer-status"
 import { useSources } from "@/lib/queries/sources";
 import { useExplorerStore } from "@/lib/store";
 import { PikaMark } from "./brand/PikaMark";
-import { EmptyState } from "./empty/EmptyState";
-import { FirstIndex } from "./empty/FirstIndex";
 import { IndexingCenter } from "./indexing/IndexingCenter";
 import { IndexingStrip } from "./indexing/IndexingStrip";
 import { ErrorState } from "./primitives/ErrorState";
+import { FirstIndex } from "./projects/FirstIndex";
+import { FirstProject } from "./projects/FirstProject";
 
 function useProjectInAddress(): void {
   const select = useExplorerStore((s) => s.setSelectedSource);
@@ -57,7 +57,7 @@ function Content({ run, children }: { run: IndexerRun | null; children: ReactNod
     );
   }
   if (!source) {
-    return run ? <IndexingCenter run={run} /> : <EmptyState onAdded={select} />;
+    return run ? <IndexingCenter run={run} /> : <FirstProject onAdded={select} />;
   }
 
   const running = run?.sourceId === source.id ? run : null;

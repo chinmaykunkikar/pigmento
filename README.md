@@ -120,7 +120,7 @@ Add `codeRoots: ["../other-package"]` to look for references outside the project
 ## Commands
 
 ```sh
-pigmento [folder]               # read a project and open the page
+pigmento [folder]               # read a project and open the page (--anyway for a plain folder)
 pigmento match <file>           # check a file against the project you are in
 pigmento plan                   # print the merges you chose, as text for a coding agent
 pigmento check [branch]         # list the colours your branch adds that need a look

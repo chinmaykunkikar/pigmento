@@ -1,7 +1,7 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import type { Source } from "@/lib/db/schema";
 import { useReindex } from "@/lib/queries/reindex";
 import { useRemoveSource, useSources } from "@/lib/queries/sources";
@@ -10,8 +10,8 @@ import { useExplorerStore } from "@/lib/store";
 import { goneIn, isOpen, type Stop } from "@/lib/tidy/round";
 import { type CopySet, isUnfinished } from "@/lib/tidy/status";
 import { relativeTime } from "@/lib/time";
-import { AddSourceDialog } from "../empty/AddSourceDialog";
 import { ChevronDown } from "../icons";
+import { AddProject } from "../projects/AddProject";
 
 type Props = {
   source: Source;
@@ -34,6 +34,7 @@ const ITEM =
 
 export function ProjectMenu({ source, summary, sets = [], onTidy }: Props) {
   const [adding, setAdding] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [removing, setRemoving] = useState(false);
   const sources = useSources().data ?? [];
@@ -52,6 +53,7 @@ export function ProjectMenu({ source, summary, sets = [], onTidy }: Props) {
         }}
       >
         <DropdownMenu.Trigger
+          ref={trigger}
           title={source.root}
           className="group order-1 flex h-14 min-w-0 flex-1 cursor-pointer items-center gap-2 pr-2 pl-5 text-left leading-tight hover:bg-sunken wide:h-auto wide:max-w-60 wide:flex-none wide:pr-4"
         >
@@ -114,7 +116,12 @@ export function ProjectMenu({ source, summary, sets = [], onTidy }: Props) {
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
-      <AddSourceDialog open={adding} onOpenChange={setAdding} onAdded={select} />
+      <AddProject
+        open={adding}
+        onOpenChange={setAdding}
+        onAdded={select}
+        onClosed={() => trigger.current?.focus()}
+      />
     </>
   );
 }

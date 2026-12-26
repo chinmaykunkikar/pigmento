@@ -6,6 +6,7 @@ import { type Db, getDb } from "@/lib/db/client";
 import { countAssets } from "@/lib/db/queries/assets";
 import { getSource, listSources } from "@/lib/db/queries/sources";
 import type { Source } from "@/lib/db/schema";
+import { requireProject } from "@/lib/find-projects";
 import { runIndexer } from "@/lib/indexer/run";
 import { isAllowedExt } from "@/lib/match/ext";
 import {
@@ -21,13 +22,13 @@ import { readToolLogTail } from "@/lib/mcp/log";
 import { realpathOrSelf } from "@/lib/mcp/repo";
 import { runMcpServer } from "@/lib/mcp/server";
 import { doIndex, resolveRepoSource } from "@/lib/mcp/source";
-import { forgetProject, openProject } from "@/lib/projects";
+import { forgetProject, NotAProject, openProject, projectRoot } from "@/lib/projects";
 import { mergeBrief } from "@/lib/tidy/brief";
 import { listSets } from "@/lib/tidy/sets";
 import { isUnfinished } from "@/lib/tidy/status";
 import { version } from "@/lib/version";
 import { checkBranch } from "./check";
-import { openPage } from "./open";
+import { HOW_TO_ADD_ANYWAY, openPage } from "./open";
 
 const out = (s: string) => process.stdout.write(`${s}\n`);
 const err = (s: string) => process.stderr.write(`${s}\n`);
@@ -50,6 +51,7 @@ program
   .description("Read a project's images and open the page (default: the project you are in)")
   .option("-p, --port <n>", "port for the page (default: the first free one from 9900)")
   .option("--no-browser", "print the address instead of opening it")
+  .option("--anyway", "add the folder even if it doesn't look like a project", false)
   .action(openPage);
 
 program
@@ -85,7 +87,13 @@ sourceCmd
   .command("add <folder>")
   .description("Add a project without opening the page")
   .option("-l, --label <label>", "name to show (default: the folder's name)")
-  .action((folder: string, opts: { label?: string }) => {
+  .option("--anyway", "add it even if it doesn't look like a project", false)
+  .action(async (folder: string, opts: { label?: string; anyway: boolean }) => {
+    if (!opts.anyway) {
+      await requireProject(projectRoot(folder)).catch((e) => {
+        throw e instanceof NotAProject ? new Error(`${e.message} ${HOW_TO_ADD_ANYWAY}`) : e;
+      });
+    }
     const { id, label, root } = openProject(getDb(), folder, opts.label);
     out(`added [${id}] ${label} -> ${root}`);
   });

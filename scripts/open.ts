@@ -10,8 +10,9 @@ import { projectRoot } from "@/lib/projects";
 const HOST = "127.0.0.1";
 const FIRST_PORT = 9900;
 const STARTUP_MS = 20_000;
+export const HOW_TO_ADD_ANYWAY = "To add it all the same, use --anyway.";
 
-type Options = { port?: string; browser: boolean };
+type Options = { port?: string; browser: boolean; anyway: boolean };
 
 const say = (line: string) => process.stdout.write(`${line}\n`);
 
@@ -23,7 +24,7 @@ export async function openPage(folder: string | undefined, options: Options): Pr
   }
 
   if (await isPigmento(wanted)) {
-    show(await openIn(wanted, root), options.browser);
+    show(await openIn(wanted, root, options.anyway), options.browser);
     return;
   }
 
@@ -39,7 +40,7 @@ export async function openPage(folder: string | undefined, options: Options): Pr
         throw new Error(`the page stopped before it was ready (code ${code})`);
       }),
     ]);
-    show(await openIn(port, root), options.browser);
+    show(await openIn(port, root, options.anyway), options.browser);
   } catch (e) {
     server.kill();
     throw e;
@@ -99,14 +100,16 @@ async function waitFor(port: number): Promise<void> {
   throw new Error("the page did not start in time");
 }
 
-async function openIn(port: number, root: string): Promise<string> {
+async function openIn(port: number, root: string, anyway: boolean): Promise<string> {
   const res = await fetch(`http://${HOST}:${port}/api/sources`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ root }),
+    body: JSON.stringify({ root, anyway }),
   });
   const body = (await res.json()) as ApiResponse<Source>;
-  if (!body.success) throw new Error(body.error);
+  if (!body.success) {
+    throw new Error(res.status === 409 ? `${body.error} ${HOW_TO_ADD_ANYWAY}` : body.error);
+  }
   say(`${body.data.label} is open at`);
   return `http://localhost:${port}/?project=${body.data.id}`;
 }

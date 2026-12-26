@@ -8,7 +8,17 @@ import { isRunActive } from "@/lib/indexer/run-registry";
 import { realpathOrSelf } from "@/lib/mcp/repo";
 
 export class ProjectError extends Error {
-  readonly name = "ProjectError";
+  readonly name: string = "ProjectError";
+}
+
+export class NotAProject extends ProjectError {
+  readonly name = "NotAProject";
+  constructor(
+    message: string,
+    readonly holds: number,
+  ) {
+    super(message);
+  }
 }
 
 export function projectRoot(path: string): string {

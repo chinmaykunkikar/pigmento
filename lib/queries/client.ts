@@ -7,9 +7,9 @@ export class ApiError extends Error {
     readonly statusText: string,
     readonly path: string,
     message: string,
-    options?: { cause?: unknown },
+    readonly holds?: number,
   ) {
-    super(message, options);
+    super(message);
   }
 }
 
@@ -28,7 +28,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   });
   ensureJson(res, path);
   const json = (await res.json()) as ApiResponse<T>;
-  if (!json.success) throw new ApiError(res.status, res.statusText || "error", path, json.error);
+  if (!json.success) {
+    throw new ApiError(res.status, res.statusText || "error", path, json.error, json.holds);
+  }
   return json.data;
 }
 
@@ -36,9 +38,9 @@ export function apiGet<T>(path: string): Promise<T> {
   return request(path);
 }
 
-export function apiPost<T, B>(path: string, body: B): Promise<T> {
+export function apiPost<T, B>(path: string, body: B, signal?: AbortSignal): Promise<T> {
   const headers = { "Content-Type": "application/json" };
-  return request(path, { method: "POST", headers, body: JSON.stringify(body) });
+  return request(path, { method: "POST", headers, body: JSON.stringify(body), signal });
 }
 
 export function apiDelete<T>(path: string): Promise<T> {
