@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { chmod, cp, mkdir, readdir, rm } from "node:fs/promises";
+import { chmod, cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { build } from "esbuild";
@@ -60,6 +60,16 @@ async function buildPage() {
     resolve(standalone, "node_modules/.pnpm"),
     resolve(app, "node_modules"),
   );
+  await forgetThisFolder(app);
+}
+
+async function forgetThisFolder(app) {
+  for (const entry of await readdir(app, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !/\.(js|json|html|rsc)$/.test(entry.name)) continue;
+    const file = resolve(entry.parentPath, entry.name);
+    const text = await readFile(file, "utf8");
+    if (text.includes(root)) await writeFile(file, text.replaceAll(root, "/pigmento"));
+  }
 }
 
 async function copyLinkedPackagesFlat(store, target) {

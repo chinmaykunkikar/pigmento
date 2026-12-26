@@ -29,15 +29,23 @@ Icons written as code (inline SVG components) and icon packages are not indexed 
 
 ## Quick start
 
-Inside any project, with [Node](https://nodejs.org) 24 or newer:
+On macOS or Linux, install it with one line. It brings its own copy of Node, so nothing else is needed:
 
 ```sh
-npx pigmento
+curl -fsSL https://github.com/chinmaykunkikar/pigmento/releases/latest/download/install.sh | sh
 ```
 
-It reads the project's images and opens the page in your browser. Run it in another project to add that one too.
+Then, inside any project:
 
-The index is kept in `~/.pigmento`. Pigmento doesn't write anything into your project.
+```sh
+pigmento
+```
+
+With [Node](https://nodejs.org) 24 or newer, on Windows too, `npx pigmento` does the same without installing anything.
+
+It reads the project's images and opens the page in your browser. Run it in another project to add that one too. The page keeps running in the background; `pigmento stop` ends it, or `npx pigmento stop` if you didn't install it. Only this computer can open it, but that includes other accounts on it.
+
+Everything is kept in `~/.pigmento`, and Pigmento doesn't write anything into your project. To update, run the install line again. To remove it, run `pigmento stop`, then delete `~/.pigmento` and `~/.local/bin/pigmento`.
 
 ## In the app
 
@@ -59,7 +67,7 @@ In **Colours**:
 - **Worth fixing** lists names the code asks for that nothing defines, places that type out a value that has a name, tokens that repeat another one, and tokens with no reference.
 - **Save as a picture** keeps the whole wall as an image.
 
-**Before you merge**, run `npx pigmento check`. It compares your branch, including work you haven't committed, with the main one, and lists only what you added: values that already have a name, names nothing defines, and colours that are new to the project. Older ones are left alone. It reads the code directly, so it also works in CI:
+**Before you merge**, run `pigmento check`. It compares your branch, including work you haven't committed, with the main one, and lists only what you added: values that already have a name, names nothing defines, and colours that are new to the project. Older ones are left alone. It reads the code directly, so it also works in CI:
 
 ```yaml
 - uses: actions/checkout@v4
@@ -80,8 +88,10 @@ Pigmento never changes your images or your code itself.
 Connect Pigmento to your agent as an MCP server. For Claude Code:
 
 ```sh
-claude mcp add pigmento -- npx -y pigmento mcp
+claude mcp add pigmento -- pigmento mcp
 ```
+
+Without installing it, use `npx -y pigmento mcp` after the `--`.
 
 It has two tools.
 
@@ -89,7 +99,7 @@ It has two tools.
 
 `find_colour` takes a colour value and what it is for: text, a background, a border or an icon. It returns the name to write, where that name is defined, what it turns into in dark mode, and a real line that uses it, so the agent writes it the way your code does. When no name fits for sure it says so and gives none.
 
-`npx pigmento init` adds a short note to `CLAUDE.md` or `AGENTS.md` telling agents to call them before they add an icon or type a colour, and to run `pigmento check` when they are done.
+`pigmento init` adds a short note to `CLAUDE.md` or `AGENTS.md` telling agents to call them before they add an icon or type a colour, and to run `pigmento check` when they are done.
 
 ## Stack
 
@@ -121,6 +131,7 @@ Add `codeRoots: ["../other-package"]` to look for references outside the project
 
 ```sh
 pigmento [folder]               # read a project and open the page (--anyway for a plain folder)
+pigmento stop                   # stop the page that runs in the background
 pigmento match <file>           # check a file against the project you are in
 pigmento plan                   # print the merges you chose, as text for a coding agent
 pigmento check [branch]         # list the colours your branch adds that need a look
@@ -145,6 +156,7 @@ pnpm pigmento <command>         # the commands above, from source
 pnpm typecheck && pnpm lint && pnpm test
 pnpm db:generate                # new migration from a schema change
 npm pack                        # build the package that npx installs
+node scripts/bundle.mjs *.tgz   # build the downloads for install.sh (on a Mac)
 ```
 
 ## Contributing

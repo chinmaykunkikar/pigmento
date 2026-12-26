@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { fail, ok } from "@/lib/api/response";
-import { loadConfig } from "@/lib/config/load";
+import { loadOwnConfig } from "@/lib/config/load";
 import { getDb } from "@/lib/db/client";
 import { findSourceByRoot, listSources } from "@/lib/db/queries/sources";
 import { requireProject } from "@/lib/find-projects";
@@ -24,8 +24,8 @@ export async function POST(req: Request) {
   try {
     const root = projectRoot(parsed.data.root);
     if (!parsed.data.anyway && !findSourceByRoot(db, root)) await requireProject(root);
+    const config = await loadOwnConfig(root);
     const source = openProject(db, root);
-    const config = await loadConfig(source.root);
     const { promise } = startIndexerRun({ db, source, config, full: false });
     // detached: progress streams over /api/status; errors land in index_runs + run-error events
     promise.catch(() => {});
