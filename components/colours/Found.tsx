@@ -28,9 +28,9 @@ type AnswerProps = { colours: Colours; hex: string; alpha: number };
 
 export function AnswerCard({ colours, hex, alpha }: AnswerProps) {
   const { book, project, open } = colours;
-  const answer = answerFor(book, hex);
+  const answer = answerFor(book, hex, alpha);
   if (!answer) return null;
-  const { verdict, colour, name, distance, next } = answer;
+  const { verdict, colour, name, isFaded, distance, next } = answer;
   const isClose = verdict !== "new";
   const value = colour.kind === "token" ? null : colour.hex;
   const text = name ? written(name) : value;
@@ -56,7 +56,7 @@ export function AnswerCard({ colours, hex, alpha }: AnswerProps) {
           ) : null}
           <Act onClick={() => open({ type: "colour", hex: colour.hex })}>See where it’s used</Act>
         </div>
-        {isClose && name ? <WhichName colours={colours} colour={colour} /> : null}
+        {isClose && name && !isFaded ? <WhichName colours={colours} colour={colour} /> : null}
         {next.length > 0 ? <Heading>Next closest</Heading> : null}
         <ul className="border-t border-border">
           {next.map((other) => (

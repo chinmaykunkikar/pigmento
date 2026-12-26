@@ -22,12 +22,16 @@ function isGeneral({ inCode, aliased, uses }: TokenName): boolean {
   return inCode || aliased || new Set(uses.map(({ file }) => file)).size >= 2;
 }
 
+export function mayBeFor(name: string, role: Role): boolean {
+  if (ROLE_WORDS[role]?.test(name)) return true;
+  return !Object.values(ROLE_WORDS).some((word) => word.test(name));
+}
+
 function suits(name: TokenName, role: Role): boolean {
   if (isPaletteName(name)) return true;
   const mine = name.uses.filter((use) => use.role === role).length;
   if (mine === 0 || mine < name.uses.length * ENOUGH_OF_ITS_USES) return false;
-  if (ROLE_WORDS[role]?.test(name.name)) return true;
-  return !Object.values(ROLE_WORDS).some((word) => word.test(name.name));
+  return mayBeFor(name.name, role);
 }
 
 export type CanSwap = (name: TokenName, place: Written) => boolean;

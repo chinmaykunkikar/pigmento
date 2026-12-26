@@ -6,8 +6,10 @@ const START = "<!-- pigmento:start -->";
 const END = "<!-- pigmento:end -->";
 
 const BLOCK = `${START}
-## Icons and images (pigmento)
+## Icons, images and colours (pigmento)
 Before adding an icon or image, call find_similar_asset on the pigmento MCP server to check whether this repo already has one like it. Reuse that file if so, with the path in writeAs when there is one. If you do add the file, save it where ifNew says.
+
+Before typing a colour value into code, call find_colour on the same server with the value and what it is for. Write the name in writeAs when there is one, the way the line in like does.
 ${END}`;
 
 export function renderBlock(): string {

@@ -135,12 +135,13 @@ describe("find_similar_asset — a file the project doesn't have", () => {
 });
 
 describe("MCP server", () => {
-  it("offers only find_similar_asset", async () => {
+  it("offers find_similar_asset and find_colour, and nothing that writes", async () => {
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "test", version: "0" });
     await Promise.all([buildServer().connect(serverSide), client.connect(clientSide)]);
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["find_similar_asset"]);
+    expect(tools.map((tool) => tool.name)).toEqual(["find_similar_asset", "find_colour"]);
+    expect(tools.every((tool) => tool.annotations?.readOnlyHint)).toBe(true);
     await client.close();
   });
 });

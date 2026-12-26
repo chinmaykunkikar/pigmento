@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { StageEvent } from "@/lib/indexer/events";
 import { ProjectError } from "@/lib/projects";
 import { version } from "@/lib/version";
+import { findColour, JOBS } from "./colours";
 import { err } from "./envelope";
 import { appendToolLog, argDigest } from "./log";
 import { IndexFailedError, NotIndexedError, type ResolvedRepo, resolveRepoSource } from "./source";
@@ -54,8 +55,9 @@ function progressForwarder(extra: ProgressExtra) {
   };
 }
 
-const SERVER_INSTRUCTIONS = `pigmento knows every icon and image file in this repository. Before adding a new icon or image, call find_similar_asset with its path to check whether the repo already has one like it, and reuse that file if so, with the path in writeAs when there is one. If you do add the file, save it where ifNew says.
-The tool is read-only. The first call on an unindexed repo runs a synchronous full index and may take a while; if a call times out, retry and the index resumes.`;
+const SERVER_INSTRUCTIONS = `pigmento knows every icon, image file and colour in this repository. Before adding a new icon or image, call find_similar_asset with its path to check whether the repo already has one like it, and reuse that file if so, with the path in writeAs when there is one. If you do add the file, save it where ifNew says.
+Before typing a colour value into code, call find_colour with the value and what it is for, and write the name in writeAs when there is one.
+Both tools are read-only. The first call on an unindexed repo runs a synchronous full index and may take a while; if a call times out, retry and the index resumes.`;
 
 export function buildServer(): McpServer {
   const server = new McpServer(
@@ -111,6 +113,24 @@ export function buildServer(): McpServer {
     },
     (args, extra) =>
       dispatch("find_similar_asset", args, extra, (r) => findSimilarAsset(r.db, r.source, args)),
+  );
+
+  server.registerTool(
+    "find_colour",
+    {
+      title: "Find colour",
+      description: `Find out whether this repo's code already has a colour, and which name to write for it. verdict: have; use-token (typed by hand here, but a named colour looks the same); near (you couldn't tell it from yours); see-through, dark-only or elsewhere (a name gives this colour only at some opacity, in dark mode or in another theme, so it won't do here); new (nothing looks the same, so check closest before you add yours). say is the answer in words. writeAs is what to write: a name, or the value the code already uses when it has no name; null when nothing fits for sure. names has the name used most for each job, where it is defined, what it turns into in dark mode, and like, a real line that uses it: write it the way that line or the file you are editing does, for example as a Tailwind class or with a Sass module in front. ${FIRST_CALL} It answers from the last time the repo was read; \`pigmento index\` reads it again.`,
+      inputSchema: {
+        colour: z
+          .string()
+          .min(1)
+          .max(300)
+          .describe("one CSS colour value, such as #e6e6e6 or rgb(0 0 0 / 50%)"),
+        job: z.enum(JOBS).optional().describe("what the colour is for"),
+      },
+      annotations: READ_ONLY,
+    },
+    (args, extra) => dispatch("find_colour", args, extra, (r) => findColour(r.db, r.source, args)),
   );
 
   return server;

@@ -1,7 +1,9 @@
+import { posix } from "node:path";
 import { closestName, idleNames, missingNames } from "./missing";
 import { grouped, type Project } from "./project";
-import type { Aside, Role, Written } from "./reading";
+import type { Aside, NameUse, Role, Written } from "./reading";
 import { type ColourKind, type Near, nameFor, type Sorted, sortColours } from "./sort";
+import { mayBeFor } from "./swap";
 import type { TokenName } from "./tokens";
 import { type Look, lookOf } from "./value";
 
@@ -21,6 +23,8 @@ export type PaletteName = {
   dark: boolean;
   uses: number;
   other?: string;
+  file: string;
+  line: number;
 };
 
 export type PaletteColour = Look & {
@@ -32,7 +36,7 @@ export type PaletteColour = Look & {
   names: PaletteName[];
   nameCount: number;
   darkNameCount: number;
-  byRole: { role: Role; name: string; uses: number }[];
+  byRole: { role: Role; name: string; uses: number; like: CodePlace }[];
   typed: TypedPlace[];
   near: Near | null;
 };
@@ -58,10 +62,12 @@ export type Palette = {
 type CodeAt = (file: string, line: number) => string;
 
 const MOST_NAMES = 14;
+const MOST_EXAMPLES_READ = 20;
+const WORKS_IN_EVERY_FILE = 2;
 const CHOICES: Role[] = ["text", "background", "border", "icon"];
 
 const total = (names: TokenName[]) => names.reduce((sum, { uses }) => sum + uses.length, 0);
-const usesAs = ({ uses }: TokenName, role: Role) => uses.filter((use) => use.role === role).length;
+const usesAs = ({ uses }: TokenName, role: Role) => uses.filter((use) => use.role === role);
 
 function inOrder(names: TokenName[]): TokenName[] {
   return names
@@ -82,11 +88,27 @@ function bestOf(names: TokenName[], solid: TokenName[]): string | null {
   return (best ?? names[0])?.name ?? null;
 }
 
-function byRoleOf(solid: TokenName[]): PaletteColour["byRole"] {
+const worthAs = (name: TokenName, role: Role) =>
+  usesAs(name, role).length * (name.name.startsWith("--") ? WORKS_IN_EVERY_FILE : 1);
+
+function exampleOf(uses: NameUse[], codeAt: CodeAt): CodePlace | undefined {
+  const byExtension = [...grouped(uses, ({ file }) => posix.extname(file)).values()];
+  const [usual = []] = byExtension.sort((a, b) => b.length - a.length);
+  const [shortest] = usual
+    .slice(0, MOST_EXAMPLES_READ)
+    .map(({ file, line }) => ({ file, line, code: codeAt(file, line) }))
+    .sort((a, b) => a.code.length - b.code.length);
+  return shortest;
+}
+
+function byRoleOf(solid: TokenName[], codeAt: CodeAt): PaletteColour["byRole"] {
   return CHOICES.flatMap((role) => {
-    const [top] = [...solid].sort((a, b) => usesAs(b, role) - usesAs(a, role));
-    const uses = top ? usesAs(top, role) : 0;
-    return top && uses > 0 ? [{ role, name: top.name, uses }] : [];
+    const [top] = solid
+      .filter(({ name }) => mayBeFor(name, role))
+      .sort((a, b) => worthAs(b, role) - worthAs(a, role));
+    const uses = top ? usesAs(top, role) : [];
+    const like = exampleOf(uses, codeAt);
+    return top && like ? [{ role, name: top.name, uses: uses.length, like }] : [];
   });
 }
 
@@ -115,6 +137,11 @@ export function buildPalette(project: Project, codeAt: CodeAt): Palette {
   const describe = ({ hex, kind, names: all, typed, near }: Sorted["colours"][number]) => {
     const names = inOrder(all);
     const solid = names.filter(({ alpha, light }) => alpha === 1 && light);
+    const byRole = byRoleOf(solid, codeAt);
+    const isListed = ({ name, alpha, light }: TokenName, i: number) =>
+      i < MOST_NAMES ||
+      byRole.some((row) => row.name === name) ||
+      names.findIndex((n) => n.alpha === alpha && n.light === light) === i;
     const twin =
       kind === "drift"
         ? namesAt.get(near?.hex ?? "")?.find((n) => n.name === near?.name && n.alpha === 1)
@@ -130,17 +157,19 @@ export function buildPalette(project: Project, codeAt: CodeAt): Palette {
       uses: typed.length + total(names),
       usesByName: total(names.filter(({ light }) => light)),
       best: bestOf(names, solid),
-      names: names.slice(0, MOST_NAMES).map((n) => ({
+      names: names.filter(isListed).map((n) => ({
         name: n.name,
         alpha: n.alpha,
         light: n.light,
         dark: n.dark,
         uses: n.uses.length,
         other: darkOf(n),
+        file: n.at.file,
+        line: n.at.line,
       })),
       nameCount: names.length,
       darkNameCount: names.filter(({ light }) => !light).length,
-      byRole: byRoleOf(solid),
+      byRole,
       typed: typed.map((place) => readPlace(place, fixFor(place))),
       near: near && { ...near, apart: Number(near.apart.toFixed(2)) },
     };
