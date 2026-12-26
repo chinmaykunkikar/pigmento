@@ -114,7 +114,9 @@ function repeatsBrief(project: string, { repeats }: Book, skipped: Set<string>):
     ...kept.flatMap(({ name, hex, others, ...place }) =>
       section(
         `## Point these at ${written(name)} (${hex}, defined at ${at(place)})\n`,
-        others.flatMap(({ places }) => places.map(lineOf)),
+        others.flatMap(({ name: other, places }) =>
+          places.map((place) => `- ${code(other)} at ${lineOf(place).slice(2)}`),
+        ),
       ),
     ),
     ...section("## When you are done\n", WHEN_DONE),

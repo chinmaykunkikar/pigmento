@@ -10,6 +10,8 @@ export type Project = {
   mentions: Map<string, number>;
   channels: Set<string>;
   built: string[];
+  set: string[];
+  gaps: Set<string>;
   packageOf: (file: string) => string;
   resolve: Resolve;
 };
@@ -35,7 +37,12 @@ function packageFinder(folders: string[]): (file: string) => string {
   };
 }
 
-export function gather(readings: Reading[], packageFolders: string[]): Project {
+export function gather(
+  readings: Reading[],
+  packageFolders: string[],
+  withGaps: string[] = [],
+): Project {
+  const packageOf = packageFinder(packageFolders);
   const nameUses = readings.flatMap((r) => r.nameUses);
   const byName = grouped(
     readings.flatMap((r) => r.definitions),
@@ -54,7 +61,9 @@ export function gather(readings: Reading[], packageFolders: string[]): Project {
     mentions,
     channels: new Set(readings.flatMap((r) => r.channels)),
     built: [...new Set(readings.flatMap((r) => r.built))],
-    packageOf: packageFinder(packageFolders),
+    set: [...new Set(readings.flatMap((r) => r.set))],
+    gaps: new Set(withGaps.map(packageOf)),
+    packageOf,
     resolve: createResolver(byName),
   };
 }

@@ -3,6 +3,8 @@ import { plural } from "@/lib/search/wording";
 import { at } from "@/lib/tidy/brief";
 import type { CodePlace, MissingName, Palette, PaletteColour, TypedPlace } from "./palette";
 import { grouped } from "./project";
+import { isRead } from "./read";
+import { WORD } from "./reader";
 import type { Near } from "./sort";
 import { blank } from "./text";
 import { readValue, SAME, VALUE } from "./value";
@@ -29,8 +31,9 @@ const SHOWN_BEFORE = 40;
 type Gone = { inFile: (file: string, key: string) => number; anywhere: (key: string) => number };
 
 function keysIn(line: string): string[] {
-  const values = [...line.matchAll(VALUE)].map(([value]) => value);
-  const words = line.replace(VALUE, blank).match(/[a-z]{3,}/gi) ?? [];
+  const spaced = line.replaceAll("_", " ");
+  const values = [...spaced.matchAll(VALUE)].map(([value]) => value);
+  const words = spaced.replace(VALUE, blank).match(WORD) ?? [];
   const names = line.match(/--[a-zA-Z_][\w-]*/g) ?? [];
   return [...names, ...[...values, ...words].flatMap((value) => readValue(value)?.hex ?? [])];
 }
@@ -38,7 +41,9 @@ function keysIn(line: string): string[] {
 function countGone(removed: Changes["removed"]): Gone {
   const count = (keys: string[]) =>
     new Map([...grouped(keys, (key) => key)].map(([key, all]) => [key, all.length]));
-  const keysOf = [...removed].map(([file, lines]) => [file, lines.flatMap(keysIn)] as const);
+  const keysOf = [...removed]
+    .filter(([file]) => isRead(file))
+    .map(([file, lines]) => [file, lines.flatMap(keysIn)] as const);
   const byFile = new Map(keysOf.map(([file, keys]) => [file, count(keys)]));
   const all = count(keysOf.flatMap(([, keys]) => keys));
   return {
@@ -52,6 +57,11 @@ const onePerLine = <T extends CodePlace>(places: T[]): T[] =>
 
 export function reportOn({ colours, missing }: Palette, changes: Changes): BranchReport {
   const gone = countGone(changes.removed);
+  const removedNames = new Set(
+    [...changes.removed.values()]
+      .flat()
+      .flatMap((line) => line.match(/(?:--|[$@])[\w-]+(?=["']?\s*:)/g) ?? []),
+  );
 
   const addedAmong = <T extends CodePlace>(places: T[], key: string): T[] => {
     const added = places.filter(({ file, line }) => changes.isAdded(file, line));
@@ -83,7 +93,12 @@ export function reportOn({ colours, missing }: Palette, changes: Changes): Branc
     base: changes.base,
     named: colours.flatMap(named),
     missing: missing
-      .map((name) => ({ ...name, places: onePerLine(addedAmong(name.places, name.name)) }))
+      .map((lost) => {
+        const places = removedNames.has(lost.name)
+          ? lost.places
+          : addedAmong(lost.places, lost.name);
+        return { ...lost, places: onePerLine(places) };
+      })
       .filter(({ places }) => places.length > 0),
     fresh: colours.flatMap(fresh),
   };

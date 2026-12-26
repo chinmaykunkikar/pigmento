@@ -1,8 +1,7 @@
 import { execFile } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { join, resolve, sep } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import fg from "fast-glob";
 import pLimit from "p-limit";
@@ -13,6 +12,7 @@ import { isStyle, LEFT_OUT, READS, readText, textOfPackage } from "../colour/rea
 import type { Reading } from "../colour/reading";
 import { blankComments } from "../colour/text";
 import type { FailureLog } from "./attempt";
+import { importedStyles } from "./imported-styles";
 
 const MOST_CHARACTERS = 1_000_000;
 const MOST_CODE_SHOWN = 160;
@@ -57,23 +57,6 @@ function codeReader(root: string): (file: string, line: number) => string {
   };
 }
 
-const IN_PACKAGES = `${sep}node_modules${sep}`;
-const PACKAGE_STYLE = /["']~?((?:@[\w-][\w.-]*\/)?[\w-][\w.-]*\/[\w./-]+\.(?:css|scss|less))["']/g;
-
-function packageStyles(root: string, file: string, text: string): string[] {
-  const specs = [...text.matchAll(PACKAGE_STYLE)].flatMap(([, spec]) => spec ?? []);
-  if (specs.length === 0) return [];
-  const require = createRequire(join(root, file));
-  return specs.flatMap((spec) => {
-    try {
-      const path = require.resolve(spec);
-      return path.includes(IN_PACKAGES) ? [path] : [];
-    } catch {
-      return [];
-    }
-  });
-}
-
 type Options = { root: string; ignore: string[]; failures: FailureLog };
 
 export async function readColours({ root, ignore, failures }: Options): Promise<Palette | null> {
@@ -83,7 +66,9 @@ export async function readColours({ root, ignore, failures }: Options): Promise<
     .filter((file) => file.endsWith(MANIFEST))
     .map((file) => file.slice(0, -MANIFEST.length));
   const limit = pLimit(16);
-  const fromPackages = new Set<string>();
+  const ownFiles = new Set(files);
+  const imported = new Set<string>();
+  const unread = new Map<string, string[]>();
   const load = (path: string) =>
     limit(() =>
       failures.attempt("colours", path, async () => {
@@ -94,7 +79,9 @@ export async function readColours({ root, ignore, failures }: Options): Promise<
   const read = (file: string, text: string | null, themeNames: Set<string>) =>
     failures.attempt("colours", file, () => {
       if (text === null) return null;
-      for (const path of packageStyles(root, file, text)) fromPackages.add(path);
+      const styles = importedStyles(join(root, file), text);
+      if (styles.unread.length > 0) unread.set(file, styles.unread);
+      for (const path of styles.paths) imported.add(realpathSync(path));
       return readText(text, file, themeNames);
     });
 
@@ -113,10 +100,14 @@ export async function readColours({ root, ignore, failures }: Options): Promise<
       .map(async (file) => read(file, await load(file), themeNames)),
   ]);
   const packages = await Promise.all(
-    [...fromPackages].map(async (path) => textOfPackage((await load(path)) ?? "")),
+    [...imported]
+      .filter((path) => !ownFiles.has(relative(realpathSync(root), path).split(sep).join("/")))
+      .map(async (path) => textOfPackage((await load(path)) ?? "")),
   );
   const all: Reading[] = [...readings.filter((reading) => reading !== null), ...packages];
   return failures.attempt("colours", root, () =>
-    buildPalette(gather(all, folders), codeReader(root)),
+    buildPalette(gather(all, folders, [...unread.keys()]), codeReader(root), [
+      ...new Set([...unread.values()].flat()),
+    ]),
   );
 }

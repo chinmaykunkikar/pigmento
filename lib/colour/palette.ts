@@ -59,6 +59,7 @@ export type Palette = {
   repeats: Repeat[];
   aside: SetAside[];
   asideCount: number;
+  unread: string[];
 };
 
 type CodeAt = (file: string, line: number) => string;
@@ -114,7 +115,7 @@ function byRoleOf(solid: TokenName[], codeAt: CodeAt): PaletteColour["byRole"] {
   });
 }
 
-export function buildPalette(project: Project, codeAt: CodeAt): Palette {
+export function buildPalette(project: Project, codeAt: CodeAt, unread: string[]): Palette {
   const sorted = sortColours(project);
   const { colours, tokens } = sorted;
   const darkOf = ({ name, light, dark }: TokenName) =>
@@ -183,6 +184,7 @@ export function buildPalette(project: Project, codeAt: CodeAt): Palette {
     idle: idleIn(project, sorted),
     repeats: findRepeats(project, tokens, codeAt),
     ...asideIn(project),
+    unread,
   };
 }
 
@@ -204,7 +206,7 @@ function idleIn(project: Project, { tokens }: Sorted): IdleName[] {
   return idleNames(project, tokens)
     .flatMap((name) => {
       const sides = tokens.sidesOf.get(name);
-      const hex = (sides?.light ?? sides?.dark)?.hex;
+      const hex = (sides?.light ?? sides?.dark ?? tokens.othersOf.get(name)?.[0])?.hex;
       const [at] = project.byName.get(name) ?? [];
       return hex && at ? [{ name, hex, file: at.file, line: at.line }] : [];
     })

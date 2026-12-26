@@ -61,6 +61,7 @@ In **Colours**:
 - uses: actions/checkout@v4
   with:
     fetch-depth: 0
+- run: npm ci
 - run: npx -y pigmento check --strict
 ```
 

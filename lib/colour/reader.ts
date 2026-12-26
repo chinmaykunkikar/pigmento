@@ -12,7 +12,9 @@ import { blank, lineCounter } from "./text";
 import { readValue, VALUE } from "./value";
 
 const NAME = /var\(\s*(--[\w-]+)(\s*,)?|(?<![\w$@-])([$@][a-zA-Z_][\w-]*)|\w-\((--[\w-]+)\)/g;
-const WORD = /(?<![\w$@.#-])[a-z]{3,}(?![\w(-])/gi;
+export const WORD = /(?<![\w$@.#-])[a-z]{3,}(?![\w(-])/gi;
+const SETS_A_BUILT_NAME =
+  /setProperty\(\s*["'`](--[a-zA-Z_][\w-]*-)(?=\$\{|["'`]\s*\+)|(--[a-zA-Z_][\w-]*-)(?=[$#]\{[^{}]*\}[\w-]*["'`\]]*\s*:)/g;
 const NOT_COLOURS = new Set(["transparent", "currentcolor", "none", "inherit", "initial", "unset"]);
 const EMAIL = /e?mail(er|s)?([./_-]|$)|email/i;
 
@@ -43,6 +45,7 @@ export function createReader(file: string, text: string): Reader {
     channels: [...text.matchAll(/\brgba?\(\s*var\(\s*(--[\w-]+)/g)].flatMap(
       ([, name]) => name ?? [],
     ),
+    set: [...text.matchAll(SETS_A_BUILT_NAME)].flatMap(([, a, b]) => a ?? b ?? []),
     built: [...text.matchAll(/--[a-zA-Z_][\w-]*-(?=[$#]\{|["'`]\s*\+)/g)].map(([start]) => start),
   };
   const lineAt = lineCounter(text);

@@ -11,6 +11,7 @@ export type Definition = {
   dark: boolean;
   shared: boolean;
   base?: boolean;
+  under?: string;
   code?: boolean;
 };
 
@@ -33,6 +34,7 @@ export type Reading = {
   mentioned: string[];
   channels: string[];
   built: string[];
+  set: string[];
 };
 
 export function roleOf(property: string): Role {

@@ -15,7 +15,7 @@ const firstWord = (name: string) => name.split("-").filter(Boolean)[0];
 export type Missing = { name: string; uses: NameUse[] };
 
 export function missingNames(project: Project): Missing[] {
-  const { byName, mentions, usesOf } = project;
+  const { byName, mentions, usesOf, set } = project;
   const families = new Set(
     [...byName.keys()].filter((name) => name.startsWith("--")).map(firstWord),
   );
@@ -24,6 +24,7 @@ export function missingNames(project: Project): Missing[] {
     !name.endsWith("-") &&
     !byName.has(name) &&
     !mentions.has(name) &&
+    !set.some((start) => name.startsWith(start)) &&
     !TAILWIND_PALETTE.test(name) &&
     !FROM_A_LIBRARY.test(name) &&
     !NOT_A_COLOUR.test(name) &&
@@ -33,9 +34,10 @@ export function missingNames(project: Project): Missing[] {
     .map(([name, uses]) => ({
       name,
       uses: uses.filter(
-        ({ backup, behind, role, inside }) =>
+        ({ file, backup, behind, role, inside }) =>
           !backup &&
           !backsUpAKnownName(project, behind) &&
+          !project.gaps.has(project.packageOf(file)) &&
           PAINTED.has(role) &&
           !SETS_A_SIZE.test(inside ?? ""),
       ),

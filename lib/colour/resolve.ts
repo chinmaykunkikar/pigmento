@@ -50,7 +50,8 @@ export function createResolver(definitions: Map<string, Definition[]>): Resolve 
     const all = definitions.get(name) ?? [];
     const sameMode = all.filter((d) => d.dark === dark);
     const best = (some: Definition[]) => some.find((d) => d.base) ?? some.find((d) => d.shared);
-    return best(sameMode) ?? sameMode[0] ?? best(all) ?? all[0];
+    const near = best(sameMode) ?? sameMode[0];
+    return near ?? (dark ? (best(all) ?? all[0]) : all.find((d) => d.base));
   };
   const unfold = (value: string, dark: boolean, seen: string[]): string | null => {
     let text = value;

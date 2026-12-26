@@ -14,7 +14,16 @@ const ONE_THEME = /\[data-|\.[a-z]|prefers-/i;
 const WIDE_GAMUT = /color-gamut|display-p3/;
 const APPLIED = /@apply\s+([^;}]+)/g;
 
-const isBase = (prelude: string) => prelude.split(",").some((part) => !ONE_THEME.test(part));
+const LIGHT_THEME = /light|default/i;
+const APP_ROOT = /^[.#](app|root|[\w-]+-themes)$/i;
+
+const withoutNot = (prelude: string) => prelude.replace(/:not\([^()]*\)/gi, "");
+const isShared = (prelude: string) => SHARED.test(prelude) || APP_ROOT.test(prelude);
+const isBase = (prelude: string) =>
+  APP_ROOT.test(prelude) ||
+  withoutNot(prelude)
+    .split(",")
+    .some((part) => !ONE_THEME.test(part) || LIGHT_THEME.test(part));
 
 function* statementsIn(text: string): Generator<Statement> {
   const around: string[] = [];
@@ -78,12 +87,13 @@ export function readStyles(
     const isName = /^(--|\$|@)/.test(property);
     const isWider = around.some((prelude) => WIDE_GAMUT.test(prelude));
     if (isName && isWider && !value.includes("var(")) continue;
-    const dark = darkFile || around.some((prelude) => /dark/i.test(prelude));
+    const dark = darkFile || around.some((prelude) => /dark/i.test(withoutNot(prelude)));
     if (isName) {
-      const shared = around.every((prelude) => SHARED.test(prelude));
+      const shared = around.every(isShared);
       const plain = value.replace(/\s*(!default\s*)?[;,]?\s*$/, "").trim();
       const base = shared && around.every(isBase);
-      reader.define({ name: property, value: plain, dark, shared, base }, offset + at);
+      const under = around.join(" ");
+      reader.define({ name: property, value: plain, dark, shared, base, under }, offset + at);
     }
     const inside = isName ? property : undefined;
     reader.take(value, offset + at, { property, words: takesColour(property), inside, dark });

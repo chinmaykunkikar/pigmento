@@ -16,6 +16,8 @@ const SCRIPT = /<script[^>]*>[\s\S]*?<\/script>|^---[\s\S]*?^---/gm;
 const THEME_FILE = /(^|[/.-])(colou?rs?|theme|tokens?|palette|tailwind\.config)\.[cm]?[jt]sx?$/i;
 const WRAPPERS = /^(exports|theme|extend|colors|module)$/;
 const MOST_THEME_COLOURS = 2000;
+const TAKES_NO_NAME = /^(fillStyle|strokeStyle|shadowColor|background_color|theme_color|bgcolor)$/;
+const IN_THE_HEAD = /<(link|meta)\b[^>]*$/;
 
 type Code = { text: string; offset: number; markup: boolean; themeNames: Set<string> };
 
@@ -63,7 +65,7 @@ function readTexts(reader: Reader, code: Code, rest: string): void {
     if (!COLOURFUL.test(value)) continue;
     const alone = ALONE.test(value);
     if (!alone && (!STYLED.test(value) || LINK.test(value))) continue;
-    const before = rest.slice(Math.max(0, index - 60), index);
+    const before = rest.slice(Math.max(0, index - 200), index);
     const property = /([\w-]+)["']?\s*[:=]\s*[{([]?\s*$/.exec(before)?.[1] ?? "";
     const defines = /["'](--[\w-]+)["']\]?\s*[:,]\s*$/.exec(before)?.[1];
     const at = code.offset + index;
@@ -72,6 +74,9 @@ function readTexts(reader: Reader, code: Code, rest: string): void {
     if (defines) {
       reader.define({ name: defines, value, dark: false, shared: false }, at);
       continue;
+    }
+    if (TAKES_NO_NAME.test(property) || IN_THE_HEAD.test(before)) {
+      reader.adjust(from, () => ({ part: true }));
     }
     if (alone && inScript(index) && !takesColour(property)) {
       reader.adjust(from, ({ aside }) => ({ aside: aside ?? "data" }));
