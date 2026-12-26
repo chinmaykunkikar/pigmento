@@ -2,7 +2,7 @@ import { backsUpAKnownName, type Project } from "./project";
 import type { NameUse } from "./reading";
 import type { Tokens } from "./tokens";
 
-const FROM_A_LIBRARY = /^--(sl|tw|ag|reka|radix|ifm|el|vp|bs|v)-/;
+export const FROM_A_LIBRARY = /^--(sl|tw|ag|reka|radix|ifm|el|vp|bs|v)-/;
 const TAILWIND_PALETTE =
   /^--color-(white|black|(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|taupe|mauve|mist|olive)-\d+)$/;
 const NOT_A_COLOUR =

@@ -29,7 +29,7 @@ The third tab asks "Do we have this colour?" and works the same way: the wall on
 - Pasting a colour on any tab opens Colours with the answer. The two colours sit side by side with no line between them, so the eye can check the claim.
 - The answer names the token to copy and says how often each name is used for text, background, border and icons. If the colour only exists see-through, in dark mode or in one theme, the title says that and there is nothing to copy.
 - Four labels, always the same words: Token, Drifting, Hard-coded, Used once. No scores and no grades.
-- "Worth fixing" lists missing names, places that skip the token, and tokens with no reference. A row that is hidden has nothing in it. Everything starts ticked; an unticked row fades only its colour, so the text stays readable.
+- "Worth fixing" lists missing names, places that skip the token, repeated tokens, and tokens with no reference. A row that is hidden has nothing in it. Everything starts ticked; an unticked row fades only its colour, so the text stays readable.
 - "Merge them" slides each drifting colour into its token and counts what is gone. The count says nothing has changed in the code yet, and the plan is already copied.
 - Say "you can't see where one ends", not a colour distance. Say "no reference found", and that another project could still use it.
 - Labels on a swatch are pure black or white, whichever has more contrast. It is the only place that uses them.

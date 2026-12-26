@@ -52,7 +52,7 @@ In **Colours**:
 
 - **Paste a colour** in any CSS form, on any tab. You see whether the project has it or one you couldn't tell apart, and the name to use for text, backgrounds and borders. **See where it's used** adds the lines of code and what the name turns into in dark mode.
 - **See what drifted.** Colours typed by hand that are almost a token are listed with the token beside them. Untick any you want to keep, press **Merge them**, and paste the plan to your coding agent.
-- **Worth fixing** lists names the code asks for that nothing defines, places that type out a value that has a name, and tokens with no reference.
+- **Worth fixing** lists names the code asks for that nothing defines, places that type out a value that has a name, tokens that repeat another one, and tokens with no reference.
 - **Save as a picture** keeps the whole wall as an image.
 
 **Before you merge**, run `npx pigmento check`. It compares your branch, including work you haven't committed, with the main one, and lists only what you added: values that already have a name, names nothing defines, and colours that are new to the project. Older ones are left alone. It reads the code directly, so it also works in CI:

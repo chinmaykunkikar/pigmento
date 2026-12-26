@@ -295,6 +295,65 @@ describe("not saying something false about the code", () => {
   });
 });
 
+describe("tokens that repeat another", () => {
+  const files = {
+    "tokens.css": `:root {
+  --neutral-600: #737373;
+  --neutral-650: #747474;
+  --ink-n6: #727272;
+  --white: #ffffff;
+  --neutral-50: #fafafa;
+  --text-muted: #737373;
+  --grey-link: var(--neutral-600);
+  --warm-grey-73: #737373;
+  --night-600: #737373;
+  --sl-color-6: #737373;
+}
+.dark { --warm-grey-73: #747474; --night-600: #111111; }
+`,
+    "a.css":
+      ".a { color: var(--neutral-600) }\n.b { color: var(--neutral-600) }\n.c { color: var(--ink-n6) }\n",
+  };
+
+  it("lists shades from other scales that look the same in both modes, and nothing else", async () => {
+    const { repeats } = await read(files);
+    expect(repeats).toMatchObject([
+      {
+        name: "--neutral-600",
+        uses: 3,
+        line: 2,
+        others: [
+          { name: "--warm-grey-73", places: [{ line: 9 }, { line: 13 }] },
+          { name: "--ink-n6", hex: "#727272", places: [{ line: 4 }] },
+        ],
+      },
+    ]);
+  });
+
+  it("leaves tokens in another package alone", async () => {
+    const { repeats } = await read({
+      ...files,
+      "docs/package.json": "{}",
+      "docs/theme.css": ":root { --docs-600: #737373 }\n.d { color: var(--docs-600) }",
+    });
+    expect(repeats.flatMap(({ others }) => others.map((o) => o.name))).not.toContain("--docs-600");
+  });
+
+  it("writes a plan that changes only the definitions", async () => {
+    const palette = await book(files);
+    const plan = colourBrief("repeats", "shop", palette, new Set());
+    expect(plan).toContain(
+      "## Point these at var(--neutral-600) (#737373, defined at tokens.css:2)\n\n- `tokens.css:9`: `--warm-grey-73: #737373;`",
+    );
+    expect(plan).not.toContain("a.css");
+    expect(colourBrief("repeats", "shop", palette, new Set(["repeats --neutral-600"]))).toBeNull();
+    expect([...(litBy(go([], { type: "list", of: "repeats" }), palette) ?? [])]).toEqual([
+      "#737373",
+      "#727272",
+    ]);
+  });
+});
+
 describe("asking for a colour", () => {
   const files = {
     ...THEME,

@@ -51,13 +51,14 @@ export const KINDS: [ColourKind, string, string][] = [
 const stuckIn = ({ fixes }: Book) => fixes.filter(({ stuck }) => stuck).length;
 
 export function worthFixing(book: Book): [ListKey, number, string, string][] {
-  const { missing, missingPlaces, fixes, idle } = book;
+  const { missing, missingPlaces, fixes, repeatCount, idle } = book;
   const stuck = stuckIn(book);
   const asks = `${plural(missingPlaces, "place asks", "places ask")} for a colour nobody defined`;
   const skips = stuck > 0 ? `${count(stuck)} look stuck in dark mode` : "they type the value";
   const rows: [ListKey, number, string, string][] = [
     ["missing", missing.length, "Missing names", asks],
     ["skips", fixes.length, "Places that skip the token", skips],
+    ["repeats", repeatCount, "Repeated tokens", "a second name for the same colour"],
     ["idle", idle.length, "Tokens with no reference", "no line here asks for them"],
   ];
   return rows.filter(([, total]) => total > 0);
@@ -72,7 +73,7 @@ export function asideText({ aside, asideCount }: Book): string | null {
 }
 
 export function listText(list: ListKey, book: Book): { title: string; about: string } {
-  const { byKind, missing, fixes, idle } = book;
+  const { byKind, missing, fixes, repeatCount, idle } = book;
   const stuck = stuckIn(book);
   const dark = `${plural(stuck, "place stays", "places stay")} the same in dark mode while the token changes, unless another rule steps in.`;
   const texts: Record<ListKey, [string, string]> = {
@@ -99,6 +100,10 @@ export function listText(list: ListKey, book: Book): { title: string; about: str
     missing: [
       plural(missing.length, "missing name"),
       "The code asks for these names, but Pigmento found nothing that defines them. The browser then skips the colour without an error.",
+    ],
+    repeats: [
+      plural(repeatCount, "token repeats another", "tokens repeat another"),
+      "Each looks the same as a shade from another scale, in light and dark mode. The plan points it at the one used most, but only where both are loaded.",
     ],
     idle: [
       `${plural(idle.length, "token")} with no reference`,

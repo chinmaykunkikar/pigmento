@@ -10,7 +10,7 @@ const ROLE_WORDS: Partial<Record<Role, RegExp>> = {
   icon: /icon/i,
   shadow: /shadow/i,
 };
-const NAMES_A_JOB =
+export const NAMES_A_JOB =
   /text|background|bg|border|icon|button|overlay|dialog|shadow|hover|active|focus|disabled|foreground|surface/i;
 const SERVED_AS_IT_IS = /(^|\/)public\//;
 
