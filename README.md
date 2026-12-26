@@ -7,6 +7,8 @@ one before you add another. Paste an icon and it tells you whether the project
 already has it, lays yours over the closest one, and shows where that file is
 used. Paste a colour and it tells you which name to use.
 
+![A pasted bell icon laid over the closest icon in n8n, with the verdict "n8n may have it, drawn differently"](./docs/screenshots/icon.webp)
+
 Local-first. Runs on your machine. Nothing is uploaded. The MCP server for coding
 agents (`pigmento mcp`) is local stdio only: no network listener, no remote transport.
 
@@ -27,7 +29,7 @@ Icons written as code (inline SVG components) and icon packages are not indexed 
 
 ## Quick start
 
-Inside any project, with [Node](https://nodejs.org) 20.11 or newer:
+Inside any project, with [Node](https://nodejs.org) 22 or newer:
 
 ```sh
 npx pigmento
@@ -47,6 +49,8 @@ One page. Every image in the project is on the left, in two tabs: **Icons**, and
 - **No match?** When most of the nearest files are in one folder, Pigmento suggests saving yours there, named like the files around it.
 - **Tidy up copies.** Open the duplicates and go through them with the keyboard: `Enter` keeps the suggested file, `S` leaves a set separate. **Pick the best** settles every likely set at once, and you can still change any of them. Every line that has to change is shown before you decide. Then copy the text for your coding agent, and press **Check the code** when it is done. Whatever doesn't match yet is listed.
 - **Check what nothing references.** Copy the list and ask your agent to look into each file before anything is deleted.
+
+![Every colour in n8n on one wall, with counts of tokens, drifting, hard-coded and one-off colours](./docs/screenshots/colours.webp)
 
 In **Colours**:
 
