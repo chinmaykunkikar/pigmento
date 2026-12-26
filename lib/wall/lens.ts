@@ -201,13 +201,25 @@ export function paintLens(layout: WallLayout, lens: Lens, paint: LensPaint): voi
   for (const i of near.sort((a, b) => swellOf(a) - swellOf(b))) {
     const at = placeAround(layout, lens, i);
     const marked = i === paint.marked;
-    pen.globalAlpha = 1;
     if (marked) frame(pen, ink, at, [at.size * FRAME, at.size * FRAME]);
-    pen.globalAlpha = paint.faded(i) && !marked ? 0.13 + 0.87 * swellOf(i) : 1;
     paint.stamp(pen, i, at);
+    if (paint.faded(i) && !marked) veil(pen, paper, at, 0.87 * (1 - swellOf(i)));
   }
   pen.globalAlpha = lens.grow;
   frame(pen, ink, lens, frameSides(layout, lens));
+  pen.globalAlpha = 1;
+}
+
+function veil(
+  pen: CanvasRenderingContext2D,
+  paper: string,
+  { x, y, size }: Placed,
+  strength: number,
+): void {
+  const side = size + 2;
+  pen.globalAlpha = strength;
+  pen.fillStyle = paper;
+  pen.fillRect(x - side / 2, y - side / 2, side, side);
   pen.globalAlpha = 1;
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Item } from "@/lib/search/stock";
 import { layOutWall } from "@/lib/wall/layout";
-import { aimLens, easeLens, type Lens, placeAround, restingLens } from "@/lib/wall/lens";
+import { aimLens, easeLens, type Lens, paintLens, placeAround, restingLens } from "@/lib/wall/lens";
 
 const FRAME_MS = 1000 / 60;
 const items = Array.from({ length: 400 }, (_, index) => ({
@@ -63,5 +63,24 @@ describe("the frame on the wall", () => {
     const seen = run(aimLens(layout, restOn(middle), beside), true);
     expect(seen).toHaveLength(1);
     expect(seen[0]?.x).toBe(seen[0]?.toX);
+  });
+
+  it("draws dimmed icons solid before fading them, so two-layer icons keep both layers", () => {
+    const pen = new Proxy({ globalAlpha: 1 } as Record<string, unknown>, {
+      get: (state, name) => state[name as string] ?? (() => undefined),
+    });
+    const canvas = { width: 800, height: 800, style: {}, getContext: () => pen };
+    const seen: unknown[] = [];
+    paintLens(layout, restOn(middle), {
+      canvas: canvas as unknown as HTMLCanvasElement,
+      scrolled: 0,
+      ink: "black",
+      paper: "white",
+      marked: null,
+      faded: () => true,
+      stamp: () => seen.push(pen.globalAlpha),
+    });
+    expect(seen.length).toBeGreaterThan(50);
+    expect(new Set(seen)).toEqual(new Set([1]));
   });
 });
