@@ -26,14 +26,14 @@ One page with three tabs (Icons, Pictures, Colours), approved 2026-12-24: narrow
 
 - **Node 24 LTS**
 - **pnpm 10.33.1** (package manager)
-- **Next.js 16.2.11** App Router, TypeScript strict
+- **Next.js 16.5.3** App Router, TypeScript strict
 - **TypeScript 6.0.3** (no `baseUrl` in tsconfig; `paths` resolve relative to the config file)
 - **React 19.2.5**
-- **Tailwind CSS v4.2.4** (CSS-first config, no JS config file)
+- **Tailwind CSS v4.3.5** (CSS-first config, no JS config file)
 - **Radix Primitives** for Dialog, DropdownMenu, ScrollArea
 - **`lucide-react`** for UI chrome icons (NOT for the indexed assets, which are user-owned)
 - **`drizzle-orm` 0.45** + **`drizzle-kit` 0.31** for SQLite access and migrations
-- **`better-sqlite3` 12.9.0** + WAL (driver under Drizzle)
+- **`better-sqlite3` 13** + WAL (driver under Drizzle; needs Node 22, ships its binaries)
 - **`@tanstack/react-query` v5** for all client-side server state
 - **`zustand` 5** for UI-only client state (selection, toggles, open/closed), not React Context
 - **`sharp` 0.35** (thumbnails and shape fingerprints), **`xxhash-wasm`** (content hash)
@@ -57,7 +57,7 @@ Do NOT add: Base Web, styled-components, emotion, styletron, CSS Modules, Vanill
 ## Install notes
 
 - **sharp on Node 24**: If libvips is installed globally via Homebrew (`brew install vips`), sharp builds from source and fails. Set `SHARP_IGNORE_GLOBAL_LIBVIPS=1 pnpm install`.
-- **pnpm approves**: pnpm 10 blocks native postinstalls by default. `package.json` declares `pnpm.onlyBuiltDependencies: ["better-sqlite3", "sharp", "esbuild"]`.
+- **pnpm approves**: pnpm 10 blocks native postinstalls by default. `package.json` declares `pnpm.onlyBuiltDependencies: ["sharp", "esbuild"]`.
 - **Security overrides**: `package.json` `pnpm.overrides` forces patched transitives: `esbuild >=0.28.1` (drizzle-kit's legacy `@esbuild-kit/*` loader), `postcss >=8.5.12` and `sharp >=0.35.0` (both pinned inside next). Revisit each when its parent updates.
 
 ## Styling rules (Tailwind v4)
@@ -233,6 +233,7 @@ Known gaps: Tailwind's default palette classes (`bg-red-500`), and uses of colou
 
 - `dependencies` is what a user's machine installs. Anything only the page needs goes in `devDependencies`, because the page ships prebuilt.
 - `sharp` and `better-sqlite3` are never copied into `dist/app`; npm installs them for the user's machine.
+- No dependency may need an install script: npm 12 blocks them, and `npx pigmento` would not start. The PR check installs with the newest npm to catch that.
 - `proxy.ts` refuses API requests from other websites and other hosts. Keep it: the API can read any project folder.
 - CI packs it and runs `scripts/smoke.mjs`: on Linux for a PR, and on Linux, Windows and macOS once it is on `master`. Publish only when the `master` run is green, and only when Chinmay says so.
 

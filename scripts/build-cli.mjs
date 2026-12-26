@@ -25,7 +25,7 @@ await build({
   bundle: true,
   platform: "node",
   format: "esm",
-  target: "node20",
+  target: "node22",
   external,
   alias: { "@": root },
   banner: { js: "#!/usr/bin/env node" },
@@ -63,8 +63,7 @@ async function buildPage() {
 }
 
 async function copyLinkedPackagesFlat(store, target) {
-  const INSTALLED_PER_MACHINE =
-    /^(sharp|better-sqlite3|bindings|file-uri-to-path|detect-libc|semver|@img)$/;
+  const INSTALLED_PER_MACHINE = /^(sharp|better-sqlite3|node-addon-api|detect-libc|semver|@img)$/;
   const seen = new Map();
   for (const folder of await readdir(store)) {
     const modules = resolve(store, folder, "node_modules");
