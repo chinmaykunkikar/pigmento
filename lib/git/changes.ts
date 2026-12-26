@@ -16,17 +16,40 @@ const PLAIN_PATCH = [
   "--no-color",
   "--src-prefix=a/",
   "--dst-prefix=b/",
+  "--text",
   "--unified=0",
+  "--inter-hunk-context=0",
   "--find-renames",
   "--relative",
 ];
 const HUNK = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 const run = promisify(execFile);
 
-async function git(root: string, args: string[]): Promise<string | null> {
-  const plain = ["-c", "core.quotepath=off", "-c", "core.fsmonitor=false", ...args];
-  const found = await run("git", plain, { cwd: root, maxBuffer: 1 << 28 }).catch(() => null);
-  return found?.stdout ?? null;
+const runGit = (root: string, args: string[]) =>
+  run("git", ["-c", "core.quotepath=off", "-c", "core.fsmonitor=false", ...args], {
+    cwd: root,
+    maxBuffer: 1 << 28,
+  });
+
+const git = (root: string, args: string[]): Promise<string | null> =>
+  runGit(root, args).then(
+    ({ stdout }) => stdout,
+    () => null,
+  );
+
+async function checkRepository(root: string): Promise<void> {
+  const reason = await runGit(root, ["rev-parse", "--git-dir"]).then(
+    () => null,
+    (e: { stderr?: string }) => e.stderr?.split("\n")[0] || "git isn't installed",
+  );
+  if (reason) throw new Error(`can't compare branches here. ${reason}`);
+}
+
+async function lacksHistory(root: string): Promise<string> {
+  const isShallow = (await git(root, ["rev-parse", "--is-shallow-repository"]))?.trim() === "true";
+  return isShallow
+    ? ". this copy has only part of the history: run `git fetch --unshallow`, or set fetch-depth: 0 in GitHub Actions"
+    : "";
 }
 
 const commitOf = (root: string, name: string) =>
@@ -38,11 +61,24 @@ async function usualBase(root: string): Promise<string> {
     const full = await git(root, ["rev-parse", "--abbrev-ref", name]);
     return full?.trim() || name;
   }
-  throw new Error("couldn't find a branch to compare with. name one: `pigmento check <branch>`");
+  const why = await lacksHistory(root);
+  throw new Error(
+    `couldn't find a branch to compare with${why || ". name one: `pigmento check <branch>`"}`,
+  );
 }
 
-const fileOn = (line: string): string | null =>
-  line.slice(4) === "/dev/null" ? null : line.slice(6).replace(/\t$/, "").normalize();
+function unquoted(name: string): string {
+  try {
+    return name.startsWith('"') ? JSON.parse(name) : name;
+  } catch {
+    return name;
+  }
+}
+
+function fileOn(line: string): string | null {
+  const name = unquoted(line.slice(4).replace(/\t$/, ""));
+  return name === "/dev/null" ? null : name.slice(2).normalize();
+}
 
 export function readPatch(patch: string): Patch {
   const added = new Map<string, Set<number>>();
@@ -75,17 +111,26 @@ export function readPatch(patch: string): Patch {
   return { added, removed };
 }
 
-export async function changesSince(root: string, named?: string): Promise<Changes> {
-  if (named && !(await commitOf(root, named))) throw new Error(`git doesn't know ${named}`);
-  const base = named ?? (await usualBase(root));
-  const start = (await git(root, ["merge-base", "--end-of-options", base, "HEAD"]))?.trim();
-  if (!start) {
-    throw new Error(
-      `this branch and ${base} have no commit in common here. in CI, fetch the full history first`,
-    );
+export async function changesSince(
+  root: string,
+  extensions: string[],
+  named?: string,
+): Promise<Changes> {
+  await checkRepository(root);
+  if (named && !(await commitOf(root, named))) {
+    throw new Error(`git doesn't know ${named}${await lacksHistory(root)}`);
   }
+  const base = named ?? (await usualBase(root));
+  const incoming = (await commitOf(root, "MERGE_HEAD"))?.trim();
+  const heads = [base, "HEAD", ...(incoming ? [incoming] : [])];
+  const start = (await git(root, ["merge-base", "--end-of-options", ...heads]))?.trim();
+  if (!start) {
+    const why = await lacksHistory(root);
+    throw new Error(`this branch and ${base} have no commit in common${why}`);
+  }
+  const files = extensions.map((extension) => `*.${extension}`);
   const [patch, others] = await Promise.all([
-    git(root, ["diff", ...PLAIN_PATCH, start, "--"]),
+    git(root, ["diff", ...PLAIN_PATCH, start, "--", ...files]),
     git(root, ["ls-files", "--others", "--exclude-standard", "-z"]),
   ]);
   if (patch === null) throw new Error(`git couldn't compare this folder with ${base}`);

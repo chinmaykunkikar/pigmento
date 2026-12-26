@@ -270,6 +270,94 @@ describe("not saying something false about the code", () => {
     expect(idle).toEqual([]);
   });
 
+  it("offers no name that only one component, theme or mode defines", async () => {
+    const files = {
+      "tokens.css": `${TOKENS}
+.dark { --color-glow: #3366ff }
+[data-theme="sea"] { --color-sea: #00aaff }
+.button { --button-back: #008236 }
+[data-theme="light"] { --color-both: #7a1fa2 }
+:root:not(.dark) { --color-not: #c2410c }
+`,
+      "a.css":
+        ".a { color: var(--color-glow); background: var(--button-back); fill: var(--color-sea) }\n.b { color: var(--color-both); fill: var(--color-not) }",
+      "b.css": ".c { color: #3366ff }\n.d { background: #00aaff }\n",
+    };
+    const verdictFor = async (hex: string) => (await verdictOn(files, hex))[0];
+    expect(await verdictFor("#7a1fa2")).toBe("have");
+    expect(await verdictFor("#c2410c")).toBe("have");
+    expect((await book(files)).fixes).toEqual([]);
+    const { "b.css": _, ...untyped } = files;
+    rmSync(join(root, "b.css"));
+    expect((await verdictOn(untyped, "#3366ff"))[0]).toBe("dark-only");
+    expect((await verdictOn(untyped, "#00aaff"))[0]).toBe("elsewhere");
+  });
+
+  it("takes one selector with a whole palette for the root of the app", async () => {
+    const shades = Array.from(
+      { length: 24 },
+      (_, i) => `--shade-${i}: #0000${(i + 16).toString(16)};`,
+    );
+    const palette = await book({
+      "theme.scss": `.app-shell { ${shades.join(" ")} }`,
+      "a.css": ".a { color: var(--shade-3) }",
+    });
+    expect(answerFor(palette, "#000013")).toMatchObject({ verdict: "have", name: "--shade-3" });
+  });
+
+  it("offers no name where a CSS variable can't be read", async () => {
+    const { fixes } = await book({
+      ...THEME,
+      "draw.ts": 'ctx.fillStyle = "#e6e6e6";\nctx.strokeStyle = "#e6e6e6";\n',
+      "manifest.ts": 'export default { background_color: "#ffffff", theme_color: "#ffffff" };',
+      "index.html": '<link rel="mask-icon" href="/i.svg" color="#1e2023">',
+      "og.tsx":
+        'import { ImageResponse } from "next/og";\nexport const og = <p style={{ borderColor: "#e6e6e6" }} />;',
+    });
+    expect(fixes).toEqual([]);
+  });
+
+  it("knows names that code sets piece by piece, but not ones it only reads that way", async () => {
+    const used = {
+      ...THEME,
+      "a.css": ".a { color: var(--color-ok) }",
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: this is the code being read
+      "b.ts": "export const colour = (n: string) => `var(--color-${n})`;",
+    };
+    const missingIn = async (files: Record<string, string>) =>
+      (await read(files)).missing.map(({ name }) => name);
+    expect(await missingIn(used)).toEqual(["--color-ok"]);
+    const each = "@each $n, $v in $all { :root { --color-#{$n}: #{$v}; } }";
+    expect(await missingIn({ ...used, "each.scss": each })).toEqual([]);
+  });
+
+  it("claims no missing name where an imported stylesheet can't be found", async () => {
+    const files = {
+      ...THEME,
+      "a.css": '@import "@acme/tokens/tokens.css";\n.a { color: var(--color-acme) }',
+    };
+    const without = await read(files);
+    expect(without).toMatchObject({ missing: [], unread: ["@acme/tokens/tokens.css"] });
+    write({
+      "node_modules/@acme/tokens/package.json":
+        '{ "exports": { "./tokens.css": { "style": "./t.css" } } }',
+      "node_modules/@acme/tokens/t.css": ":root { --color-other: #111 }",
+    });
+    const installed = await read({
+      ...files,
+      "b.css":
+        '/* @import "./gone.css"; */\n@import "node_modules/@acme/tokens/t.css";\n@import "tailwindcss";',
+    });
+    expect(installed.unread).toEqual([]);
+    expect(installed.missing.map(({ name }) => name)).toEqual(["--color-acme"]);
+    const own = await read({
+      ...files,
+      "a.css": '@import "./vendor/theme.css";\n.a { color: var(--color-acme) }',
+      "vendor/theme.css": ":root { --color-acme: #111 }",
+    });
+    expect(own).toMatchObject({ missing: [], unread: [] });
+  });
+
   it("reads indented Sass and Stylus", async () => {
     const palette = await read({
       "a.sass": "$brand: #1f5ae6\n.a\n  color: #b00020\n",
@@ -339,11 +427,31 @@ describe("tokens that repeat another", () => {
     expect(repeats.flatMap(({ others }) => others.map((o) => o.name))).not.toContain("--docs-600");
   });
 
+  it("never points at a name that is missing, set or different somewhere", async () => {
+    const uses = ".a { color: var(--sea-600); fill: var(--sea-600); stroke: var(--blue-600) }";
+    const repeatsWith = async (tokens: string, extra: Record<string, string> = {}) =>
+      (await read({ "tokens.css": tokens, "a.css": uses, "b.ts": "export {};", ...extra })).repeats;
+    const blue = ":root { --blue-600: #737373 }";
+    expect(await repeatsWith(`${blue} [data-theme="ocean"] { --sea-600: #737373 }`)).toEqual([]);
+    expect(await repeatsWith(`${blue} .dark { --sea-600: #737373 }`)).toEqual([]);
+    expect(
+      await repeatsWith(`${blue} :root { --sea-600: #737373 }`, {
+        "b.ts": 'root.style.setProperty("--sea-600", tenant.colour);',
+      }),
+    ).toEqual([]);
+    expect(
+      await repeatsWith(
+        ":root { --blue-600: #737373; --sea-600: #737373 } .dark { --sea-600: #111 } @media (prefers-color-scheme: dark) { :root { --blue-600: #111 } }",
+      ),
+    ).toEqual([]);
+    expect(await repeatsWith(`${blue} :root { --sea-600: #737373 }`)).toHaveLength(1);
+  });
+
   it("writes a plan that changes only the definitions", async () => {
     const palette = await book(files);
     const plan = colourBrief("repeats", "shop", palette, new Set());
     expect(plan).toContain(
-      "## Point these at var(--neutral-600) (#737373, defined at tokens.css:2)\n\n- `tokens.css:9`: `--warm-grey-73: #737373;`",
+      "## Point these at var(--neutral-600) (#737373, defined at tokens.css:2)\n\n- `--warm-grey-73` at `tokens.css:9`: `--warm-grey-73: #737373;`",
     );
     expect(plan).not.toContain("a.css");
     expect(colourBrief("repeats", "shop", palette, new Set(["repeats --neutral-600"]))).toBeNull();

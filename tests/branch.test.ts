@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { hasMistakes, reportOn, reportText } from "@/lib/colour/branch";
+import { READS } from "@/lib/colour/read";
 import { changesSince, readPatch } from "@/lib/git/changes";
 import { FailureLog } from "@/lib/indexer/attempt";
 import { readColours } from "@/lib/indexer/colours";
@@ -30,7 +31,7 @@ async function check(branch?: string) {
   const failures = new FailureLog();
   const palette = await readColours({ root, ignore: [], failures });
   if (!palette) throw new Error(failures.summary());
-  return reportOn(palette, await changesSince(root, branch));
+  return reportOn(palette, await changesSince(root, READS, branch));
 }
 
 const where = (places: { file: string; line: number }[]) =>
@@ -107,13 +108,69 @@ describe("the colours a branch adds", () => {
     expect((await check()).fresh).toEqual([]);
   });
 
+  it("reads Tailwind values, lookalike words and drawings for what they are", async () => {
+    const card = (padding: string) =>
+      `export const C = () => <p className="${padding} shadow-[0_1px_3px_rgba(12,34,56,0.2)] text-[rgb(30_32_35)]" />;\n`;
+    git("switch", "-q", "main");
+    commit({
+      "card.tsx": card("p-2"),
+      "art.svg": '<svg><path fill="#1e2023" /></svg>\n',
+      "a.css":
+        ".a { border-color: var(--color-line); color: var(--color-ink) }\n.w { white-space: nowrap }\n",
+      "paper.css": ":root { --color-paper: #ffffff }\n.p { background: var(--color-paper) }\n",
+      "q.css": ".q { background: var(--color-paper) }\n",
+    });
+    git("switch", "-qc", "again");
+    commit({ "card.tsx": card("p-4") });
+    expect(await check("main")).toMatchObject({ named: [], fresh: [] });
+    git("rm", "-q", "art.svg");
+    commit({
+      "a.css":
+        ".a { border-color: var(--color-line); color: var(--color-ink) }\n.w { background: #fff }\n.i { color: #1e2023 }\n",
+    });
+    const { named } = await check("main");
+    expect(named.map(({ name }) => name).sort()).toEqual(["--color-ink", "--color-paper"]);
+  });
+
+  it("lists every use of a name the branch deletes", async () => {
+    commit({ "tokens.css": ":root { --color-line: #e6e6e6 }\n" });
+    expect((await check()).missing.map((m) => [m.name, where(m.places)])).toEqual([
+      ["--color-ink", ["a.css:1", "b.css:1"]],
+    ]);
+  });
+
+  it("isn't thrown off by git settings, attributes or quoted names", async () => {
+    git("config", "diff.interHunkContext", "9");
+    write({ ".gitattributes": "*.css -diff\n" });
+    commit({
+      "old.css":
+        ".o { margin: 0 }\n.o {\n  border-color: #e7e7e7;\n  color: #b00020;\n}\n.n { color: #1e2023 }\n",
+      'we"ird.css': ".w { color: #1e2023 }\n",
+    });
+    const { named } = await check();
+    expect(named.map(({ places }) => where(places))).toEqual([["old.css:6", 'we"ird.css:1']]);
+  });
+
+  it("doesn't blame the branch for what a merge in progress brings in", async () => {
+    commit({ "mine.css": ".m { margin: 0 }\n" });
+    git("switch", "-q", "main");
+    commit({ "theirs.css": ".t { color: #1e2023 }\n" });
+    git("switch", "-q", "feature");
+    git("merge", "-q", "--no-commit", "--no-ff", "main");
+    expect((await check("main")).named).toEqual([]);
+  });
+
   it("explains what it can't compare", async () => {
-    await expect(changesSince(root, "nope")).rejects.toThrow("git doesn't know nope");
+    await expect(changesSince(root, READS, "nope")).rejects.toThrow("git doesn't know nope");
     git("switch", "-q", "--orphan", "alone");
     commit({ "z.css": ".z { color: red }\n" });
-    await expect(changesSince(root, "main")).rejects.toThrow("no commit in common");
+    await expect(changesSince(root, READS, "main")).rejects.toThrow("no commit in common");
     git("branch", "-D", "main", "feature");
-    await expect(changesSince(root)).rejects.toThrow("couldn't find a branch to compare with");
+    await expect(changesSince(root, READS)).rejects.toThrow(
+      "couldn't find a branch to compare with",
+    );
+    rmSync(join(root, ".git"), { recursive: true });
+    await expect(changesSince(root, READS)).rejects.toThrow("not a git repository");
   });
 });
 

@@ -12,6 +12,8 @@ const COLOUR_WORD =
 const NUMBERED = /[-_][a-z]{0,2}\d{1,4}$/i;
 const BY_ITS_HEX = new RegExp(`(?<=${COLOUR_WORD})[-_][0-9a-f]{2}$`, "i");
 const PLAIN = /(^|[-_$@])(white|black)$/i;
+const SAYS_WHY =
+  /primary|secondary|tertiary|accent|brand|success|warning|danger|error|info|critical|chart|viz/i;
 const POINTS_AT_ANOTHER = /var\(|[$@][a-z]/i;
 
 export type RepeatedName = { name: string; hex: string; uses: number; places: CodePlace[] };
@@ -28,26 +30,32 @@ type Shade = {
   dark: Value;
   uses: number;
   scale: string;
+  darkBy: string;
   at: Definition;
   all: Definition[];
 };
 
 const isShade = (name: string) =>
   !NAMES_A_JOB.test(name) &&
+  !SAYS_WHY.test(name) &&
   !FROM_A_LIBRARY.test(name) &&
   [NUMBERED, BY_ITS_HEX, PLAIN].some((ending) => ending.test(name));
+
+const isAlike = (a: Value, b: Value) => a.alpha === b.alpha && apart(a.hex, b.hex) < LOOKS_THE_SAME;
 
 function shadeOf(name: string, { light, dark }: Sides, project: Project): Shade[] {
   const all = project.byName.get(name) ?? [];
   const at = all.find((d) => d.base) ?? all[0];
   const isTyped = all.every(({ code, value }) => !code && !POINTS_AT_ANOTHER.test(value));
-  if (!light || !at || !isTyped) return [];
+  const isSetInCode = (project.mentions.get(name) ?? 0) > all.length;
+  if (!light?.alpha || !at || !isTyped || isSetInCode) return [];
   const uses = project.usesOf.get(name)?.length ?? 0;
   const scale = name.replace(NUMBERED, "").replace(BY_ITS_HEX, "");
-  return [{ hex: light.hex, name, light, dark: dark ?? light, uses, scale, at, all }];
+  const shade = { hex: light.hex, name, light, dark: dark ?? light, uses, scale, at, all };
+  const isSteady = isAlike(shade.light, shade.dark);
+  const places = all.filter((d) => d.dark).map(({ under }) => under ?? "");
+  return [{ ...shade, darkBy: isSteady ? "" : [...new Set(places)].sort().join() }];
 }
-
-const isAlike = (a: Value, b: Value) => a.alpha === b.alpha && apart(a.hex, b.hex) < LOOKS_THE_SAME;
 
 export function findRepeats(
   project: Project,
@@ -66,6 +74,7 @@ export function findRepeats(
     other.scale !== keep.scale &&
     other.name[0] === keep.name[0] &&
     project.packageOf(other.at.file) === project.packageOf(keep.at.file) &&
+    keep.darkBy === other.darkBy &&
     isAlike(keep.light, other.light) &&
     isAlike(keep.dark, other.dark);
 

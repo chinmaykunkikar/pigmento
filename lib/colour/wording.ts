@@ -72,6 +72,13 @@ export function asideText({ aside, asideCount }: Book): string | null {
   return `${plural(asideCount, "value")} left out, because ${sit} in ${where}.`;
 }
 
+export function unreadText({ unread }: Book): string | null {
+  if (unread.length === 0) return null;
+  const [first, ...more] = unread;
+  const others = more.length > 0 ? ` and ${plural(more.length, "other stylesheet")}` : "";
+  return `${first}${others} couldn’t be found, so missing names weren’t checked everywhere. Install the project’s packages, then read it again.`;
+}
+
 export function listText(list: ListKey, book: Book): { title: string; about: string } {
   const { byKind, missing, fixes, repeatCount, idle } = book;
   const stuck = stuckIn(book);

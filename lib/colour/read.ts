@@ -13,8 +13,11 @@ export const READS = [...STYLE, ...MARKUP, ...SCRIPT];
 export const LEFT_OUT =
   /(^|\/)(\.[^/]+|node_modules|dist|build|\.next|\.nuxt|coverage|vendor|__tests__|__mocks__|__snapshots__|__fixtures__|fixtures|tests?|e2e|playwright|cypress)\/|\.(test|spec|stories|story|min|d)\.[a-z]+$/;
 
+const DRAWS_AN_IMAGE = /["'](next\/og|@vercel\/og|satori)["']/;
+
 const extOf = (file: string) => posix.extname(file).slice(1);
 
+export const isRead = (file: string) => READS.includes(extOf(file)) && !LEFT_OUT.test(file);
 export const isStyle = (file: string) => STYLE.includes(extOf(file));
 
 const NOTHING: Reading = {
@@ -24,6 +27,7 @@ const NOTHING: Reading = {
   mentioned: [],
   channels: [],
   built: [],
+  set: [],
 };
 
 export const textOfPackage = (text: string): Reading => ({
@@ -45,6 +49,7 @@ export function readText(text: string, file: string, themeNames: Set<string>): R
   if (!markup) {
     const plain = blankComments(text, { lines: true, markup: false });
     readCode(reader, { text: plain, offset: 0, markup, themeNames });
+    if (DRAWS_AN_IMAGE.test(plain)) reader.adjust(0, () => ({ part: true }));
     return reading;
   }
   let rest = text;

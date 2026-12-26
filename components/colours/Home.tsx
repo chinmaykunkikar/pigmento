@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 import type { ListKey } from "@/lib/colour/book";
 import { canPickFromScreen, pickFromScreen } from "@/lib/colour/eyeDropper";
 import type { Colours } from "@/lib/colour/useColours";
-import { asideText, KINDS, worthFixing } from "@/lib/colour/wording";
+import { asideText, KINDS, unreadText, worthFixing } from "@/lib/colour/wording";
 import { shortProject } from "@/lib/search/wording";
 import { Act } from "../tidy/parts";
 import { Body, Heading, Ribbon } from "./parts";
@@ -11,7 +11,7 @@ import { Body, Heading, Ribbon } from "./parts";
 export function Home({ colours }: { colours: Colours }) {
   const { book, project, open, type } = colours;
   const fixing = worthFixing(book);
-  const aside = asideText(book);
+  const notes = [asideText(book), unreadText(book)].filter((note) => note !== null);
   const show = (of: ListKey) => open({ type: "list", of });
   const pick = async () => {
     const hex = await pickFromScreen();
@@ -63,7 +63,11 @@ export function Home({ colours }: { colours: Colours }) {
           </Kinds>
         </>
       ) : null}
-      {aside ? <p className="pt-4 text-xs text-pretty text-text-3">{aside}</p> : null}
+      {notes.map((note) => (
+        <p key={note} className="pt-4 text-xs text-pretty wrap-anywhere text-text-3">
+          {note}
+        </p>
+      ))}
     </Body>
   );
 }

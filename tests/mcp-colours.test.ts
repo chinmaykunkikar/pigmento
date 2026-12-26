@@ -16,6 +16,7 @@ const FILES = {
   --color-veil: rgb(0 0 0 / 50%);
   --color-black: #000000;
   --color-spare: #ffcc00;
+  --shadow-soft: rgb(0 0 0 / 30%);
 }
 .dark { --color-line: #333333; }
 `,
@@ -34,7 +35,8 @@ const FILES = {
 export const Tag = () => <i className="text-text-strong bg-text-strong" />;
 export const Bar = () => <i className="bg-text-strong bg-ink" />;
 `,
-  "old.css": ".x { border-color: #e7e7e7 }\n.y { color: #00c2a8 }\n.z { color: #00c2a8 }\n",
+  "old.css":
+    ".x { border-color: #e7e7e7; box-shadow: 0 0 2px var(--shadow-soft) }\n.y { color: #00c2a8 }\n.z { color: #00c2a8 }\n",
 };
 
 describe("find_colour", () => {
@@ -96,8 +98,9 @@ describe("find_colour", () => {
   it("matches a see-through colour with a name at the same opacity", () => {
     expect(ask("rgba(0, 0, 0, 0.5)", "background").writeAs).toBe("var(--color-veil)");
     const other = ask("rgb(0 0 0 / 20%)", "text");
-    expect(other.writeAs).toBe("var(--color-black)");
-    expect(other.say).toContain("Keep your opacity with it.");
+    expect(other.writeAs).toBeNull();
+    expect(other.names[0]?.name).toBe("--color-black");
+    expect(other.say).toContain("The name alone would lose your opacity.");
   });
 
   it("says where a Sass name works", () => {
@@ -116,6 +119,13 @@ describe("find_colour", () => {
     const added = ask("#7a1fa2");
     expect(added).toMatchObject({ verdict: "new", writeAs: null, names: [] });
     expect(added.closest).toHaveLength(5);
+  });
+
+  it("offers a see-through name only for its own job, and answers for one plain colour", () => {
+    expect(ask("rgb(0 0 0 / 30%)", "text").writeAs).toBeNull();
+    for (const colour of ["transparent", "color-mix(in srgb, #000 10%, white)", "#fff #000"]) {
+      expect(findColour(t.db, source, { colour })).toMatchObject({ code: "invalid_input" });
+    }
   });
 
   it("refuses what is not a colour, and a project whose colours were not read", () => {

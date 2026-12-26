@@ -134,6 +134,13 @@
       "when": 1798280241240,
       "tag": "0018_repeats",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1798281579146,
+      "tag": "0019_palettes_again",
+      "breakpoints": true
     }
   ]
 }
