@@ -183,6 +183,7 @@ lib/
   search/           Names, groups, views, wording, keyboard, picture input
   colour/           Reading colours from code, sorting, answers, wording, plans, the trail
   wall/             Canvas walls: the icon grid, the colour treemap, saving a picture
+  git/              What a branch adds and removes
   hooks/            useSelectedSource, useBatches, useCopying
   config/           zod schema + jiti loader
   db/
@@ -220,6 +221,8 @@ A false claim costs more than a missed one. `canSwap` only says yes when the nam
 
 The page and `find_colour` both answer through `answerFor`. The name for each job is the one used most for it, unless its own name says another job; a Sass name needs twice the uses of a CSS one, because it works only in files that load it. An agent acts on `writeAs` without looking, so leave it null whenever the name is a guess: nothing uses it yet, or it is not used for that job. If you change what a palette stores, add a migration that clears `last_indexed_at`.
 
+`pigmento check` (`lib/colour/branch.ts`) reads the project fresh, without the index, and keeps what sits on lines the branch added. A value counts only if the branch types it more often than it removes it, so moving or editing a line never blames anyone for an old colour. It reports and exits 0; only `--strict` fails, because some hits are deliberate and there is no way to mark them.
+
 Known gaps: Tailwind's default palette classes (`bg-red-500`), and uses of colours that a JS theme file exports.
 
 ## The npm package
@@ -237,7 +240,7 @@ Known gaps: Tailwind's default palette classes (`bg-red-500`), and uses of colou
 - `pnpm build && pnpm start`
 - `pnpm index` — `tsx scripts/pigmento.ts index`
 - `pnpm index:full` — drop caches, re-scan everything
-- `pnpm pigmento <cmd>` — general CLI (`status`, `source add <path>`, `source remove <id>`, `match <file>`, `plan`, `mcp`, `init`)
+- `pnpm pigmento <cmd>` — general CLI (`status`, `source add <path>`, `source remove <id>`, `match <file>`, `plan`, `check`, `mcp`, `init`)
 - `pnpm db:generate` — drizzle-kit generate (new migration from schema diff)
 - `pnpm db:studio` — drizzle-kit studio (web UI for inspecting DB)
 - `pnpm typecheck` — `tsc --noEmit`
