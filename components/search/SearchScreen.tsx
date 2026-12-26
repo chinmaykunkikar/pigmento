@@ -1,25 +1,29 @@
 "use client";
 
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { holdsColour } from "@/lib/colour/ask";
 import type { Source } from "@/lib/db/schema";
 import { useCopying } from "@/lib/hooks/useCopying";
+import { usePalette } from "@/lib/queries/colours";
 import { useMeanings, useRefreshStock, useThumbs } from "@/lib/queries/stock";
 import { useCarriedMerges, useSets } from "@/lib/queries/tidy";
 import { svgPicture } from "@/lib/search/picture";
 import { previewUrl } from "@/lib/search/preview";
 import type { Item, Stock, Stocks } from "@/lib/search/stock";
 import { useKeys } from "@/lib/search/useKeys";
+import { usePastedText } from "@/lib/search/usePastedText";
 import { usePictureInput } from "@/lib/search/usePictureInput";
 import { type Scene, useSearch } from "@/lib/search/useSearch";
 import { matchHeadline, placeText, plural, shortProject, usesText } from "@/lib/search/wording";
 import type { Stop } from "@/lib/tidy/round";
 import type { Thumbs } from "@/lib/wall/thumbs";
 import type { Wall } from "@/lib/wall/wall";
+import { ColourScreen } from "../colours/ColourScreen";
 import { TidyUp } from "../tidy/TidyUp";
 import { Bar } from "./Bar";
 import type { Spot } from "./flight";
 import { IconWall } from "./IconWall";
-import { KindTabs } from "./KindTabs";
+import { countTabs, KindTabs, type Tab } from "./KindTabs";
 import { Matches } from "./Matches";
 import { Panel } from "./Panel";
 import { ThumbUrls } from "./Thumb";
@@ -95,6 +99,9 @@ export function SearchScreen({ source, stocks }: Props) {
   useCarriedMerges(source.id, sets);
   const [tidying, setTidying] = useState<Stop | null>(null);
   const isTidying = tidying !== null && sets !== undefined && thumbs.data !== undefined;
+  const palette = usePalette(source.id).data;
+  const [colourAsked, setColourAsked] = useState<string | null>(null);
+  const isOnColours = colourAsked !== null && !!palette && !isTidying;
   const { shown, leaving } = useLingering(scene);
   const origin = useMemo(() => originIn(wall, stock), [stock]);
   const say = useCallback((item: Item) => setSpoken(`${item.name}, ${usesText(item)}`), []);
@@ -105,11 +112,26 @@ export function SearchScreen({ source, stocks }: Props) {
     refreshStock();
     requestAnimationFrame(focusField);
   };
-  const split = stocks.icon.items.length > 0 && stocks.picture.items.length > 0;
   const { over, chooseFile } = usePictureInput(!isTidying, (picture) => {
+    setColourAsked(null);
     void search.check(picture);
-    focusField();
+    requestAnimationFrame(focusField);
   });
+  usePastedText((text) => {
+    const opens = !isTidying && !isOnColours && !!palette?.colours.length && holdsColour(text);
+    if (opens) setColourAsked(text);
+    return opens;
+  });
+  const showTab = (tab: Tab) => {
+    if (tab === "colour") {
+      setColourAsked("");
+      return;
+    }
+    setColourAsked(null);
+    search.showKind(tab);
+    setSpoken(plural(stocks[tab].items.length, tab));
+    requestAnimationFrame(focusField);
+  };
   const { view, chosen } = scene;
   const place = view.type === "check" && !chosen ? view.check.match.place : null;
   useKeys({
@@ -134,7 +156,7 @@ export function SearchScreen({ source, stocks }: Props) {
   return (
     <ThumbUrls value={urlOf}>
       <div
-        inert={isTidying}
+        inert={isTidying || isOnColours}
         className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] phone:grid-cols-[minmax(0,1fr)_21.25rem] phone:grid-rows-[auto_minmax(0,1fr)] wide:grid-cols-[minmax(0,1fr)_22.5rem] wide:grid-rows-[4rem_minmax(0,1fr)] full:grid-cols-[minmax(0,1fr)_25rem]"
       >
         <Bar
@@ -152,18 +174,11 @@ export function SearchScreen({ source, stocks }: Props) {
           pigmento
         </p>
         <main className="flex min-h-0 min-w-0 flex-col bg-surface">
-          {split ? (
-            <KindTabs
-              stocks={stocks}
-              shown={scene.kind}
-              found={scene.laid.found}
-              onShow={(kind) => {
-                search.showKind(kind);
-                setSpoken(plural(stocks[kind].items.length, kind));
-                focusField();
-              }}
-            />
-          ) : null}
+          <KindTabs
+            counts={countTabs(stocks, palette?.colours.length ?? 0, scene.laid.found)}
+            shown={scene.kind}
+            onShow={showTab}
+          />
           <div className="relative min-h-0 flex-1 overflow-hidden">
             <IconWall
               wall={wall}
@@ -230,11 +245,24 @@ export function SearchScreen({ source, stocks }: Props) {
             }}
           />
         </aside>
-        {over ? <DropHere /> : null}
         <p role="status" className="sr-only">
           {spoken}
         </p>
       </div>
+      {isOnColours ? (
+        <ColourScreen
+          source={source}
+          palette={palette}
+          asked={colourAsked}
+          tabs={countTabs(stocks, palette.colours.length)}
+          sets={sets}
+          onShow={showTab}
+          onTidy={(stop) => {
+            setColourAsked(null);
+            setTidying(stop);
+          }}
+        />
+      ) : null}
       {isTidying ? (
         <TidyUp
           source={source}
@@ -245,6 +273,7 @@ export function SearchScreen({ source, stocks }: Props) {
           onLeave={leaveTidyUp}
         />
       ) : null}
+      {over ? <DropHere /> : null}
     </ThumbUrls>
   );
 }

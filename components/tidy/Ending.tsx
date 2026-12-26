@@ -5,6 +5,7 @@ import { isMerged, isOpen } from "@/lib/tidy/round";
 import { type CopySet, statusOf } from "@/lib/tidy/status";
 import { either } from "@/lib/tidy/wording";
 import { type ClosingTile, createClosingWall, drawResult } from "@/lib/wall/closing";
+import { downloadPicture } from "@/lib/wall/download";
 import type { Thumbs } from "@/lib/wall/thumbs";
 import { Act, Acts } from "./parts";
 
@@ -43,10 +44,7 @@ export function Ending({ project, stocks, sets, thumbs, say, onCarryOn }: Props)
   const save = async () => {
     const blob = await drawResult(pictures, tiles, project);
     if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const download = `${project}-${fewer}-fewer-images.png`;
-    Object.assign(document.createElement("a"), { href: url, download }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    downloadPicture(blob, `${project}-${fewer}-fewer-images.png`);
     say("Picture saved");
   };
 

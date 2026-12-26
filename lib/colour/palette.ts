@@ -1,0 +1,188 @@
+import { closestName, idleNames, missingNames } from "./missing";
+import { grouped, type Project } from "./project";
+import type { Aside, Role, Written } from "./reading";
+import { type ColourKind, type Near, nameFor, type Sorted, sortColours } from "./sort";
+import type { TokenName } from "./tokens";
+import { type Look, lookOf } from "./value";
+
+export type CodePlace = { file: string; line: number; code: string };
+
+export type TypedPlace = CodePlace & {
+  raw: string;
+  fix?: string;
+  turns?: string;
+  stuck?: boolean;
+};
+
+export type PaletteName = {
+  name: string;
+  alpha: number;
+  light: boolean;
+  dark: boolean;
+  uses: number;
+  other?: string;
+};
+
+export type PaletteColour = Look & {
+  hex: string;
+  kind: ColourKind;
+  uses: number;
+  usesByName: number;
+  best: string | null;
+  names: PaletteName[];
+  nameCount: number;
+  darkNameCount: number;
+  byRole: { role: Role; name: string; uses: number }[];
+  typed: TypedPlace[];
+  near: Near | null;
+};
+
+export type MissingName = {
+  name: string;
+  closest: string | null;
+  hex: string | null;
+  places: CodePlace[];
+};
+
+export type IdleName = { name: string; hex: string; file: string; line: number };
+export type SetAside = { hex: string; why: Aside; file: string; line: number };
+
+export type Palette = {
+  colours: PaletteColour[];
+  missing: MissingName[];
+  idle: IdleName[];
+  aside: SetAside[];
+  asideCount: number;
+};
+
+type CodeAt = (file: string, line: number) => string;
+
+const MOST_NAMES = 14;
+const CHOICES: Role[] = ["text", "background", "border", "icon"];
+
+const total = (names: TokenName[]) => names.reduce((sum, { uses }) => sum + uses.length, 0);
+const usesAs = ({ uses }: TokenName, role: Role) => uses.filter((use) => use.role === role).length;
+
+function inOrder(names: TokenName[]): TokenName[] {
+  return names
+    .filter(({ alpha }) => alpha > 0)
+    .sort(
+      (a, b) =>
+        Number(b.alpha === 1) - Number(a.alpha === 1) ||
+        Number(b.light) - Number(a.light) ||
+        b.uses.length - a.uses.length,
+    );
+}
+
+function bestOf(names: TokenName[], solid: TokenName[]): string | null {
+  const isCssName = ({ name }: TokenName) => Number(name.startsWith("--"));
+  const [best] = [...solid].sort(
+    (a, b) => b.uses.length - a.uses.length || isCssName(b) - isCssName(a),
+  );
+  return (best ?? names[0])?.name ?? null;
+}
+
+function byRoleOf(solid: TokenName[]): PaletteColour["byRole"] {
+  return CHOICES.flatMap((role) => {
+    const [top] = [...solid].sort((a, b) => usesAs(b, role) - usesAs(a, role));
+    const uses = top ? usesAs(top, role) : 0;
+    return top && uses > 0 ? [{ role, name: top.name, uses }] : [];
+  });
+}
+
+export function buildPalette(project: Project, codeAt: CodeAt): Palette {
+  const sorted = sortColours(project);
+  const { colours, tokens } = sorted;
+  const darkOf = ({ name, light, dark }: TokenName) =>
+    light && !dark ? tokens.sidesOf.get(name)?.dark?.hex : undefined;
+  const namesAt = new Map(colours.map(({ hex, names }) => [hex, names]));
+
+  const readPlace = (place: Written, name: TokenName | undefined): TypedPlace => {
+    const { file, line, raw, dark } = place;
+    const turns = name && darkOf(name);
+    const stuck = name !== undefined && !dark && name.light && !name.dark;
+    return {
+      file,
+      line,
+      raw,
+      code: codeAt(file, line),
+      ...(name ? { fix: name.name } : {}),
+      ...(turns ? { turns } : {}),
+      ...(stuck ? { stuck } : {}),
+    };
+  };
+
+  const describe = ({ hex, kind, names: all, typed, near }: Sorted["colours"][number]) => {
+    const names = inOrder(all);
+    const solid = names.filter(({ alpha, light }) => alpha === 1 && light);
+    const twin =
+      kind === "drift"
+        ? namesAt.get(near?.hex ?? "")?.find((n) => n.name === near?.name && n.alpha === 1)
+        : undefined;
+    const fixFor = (place: Written) => {
+      if (twin) return sorted.canSwap(twin, place) ? twin : undefined;
+      return nameFor(place, all, sorted.canSwap);
+    };
+    return {
+      hex,
+      kind,
+      ...lookOf(hex),
+      uses: typed.length + total(names),
+      usesByName: total(names.filter(({ light }) => light)),
+      best: bestOf(names, solid),
+      names: names.slice(0, MOST_NAMES).map((n) => ({
+        name: n.name,
+        alpha: n.alpha,
+        light: n.light,
+        dark: n.dark,
+        uses: n.uses.length,
+        other: darkOf(n),
+      })),
+      nameCount: names.length,
+      darkNameCount: names.filter(({ light }) => !light).length,
+      byRole: byRoleOf(solid),
+      typed: typed.map((place) => readPlace(place, fixFor(place))),
+      near: near && { ...near, apart: Number(near.apart.toFixed(2)) },
+    };
+  };
+
+  return {
+    colours: colours.map(describe),
+    missing: missingIn(project, sorted, codeAt),
+    idle: idleIn(project, sorted),
+    ...asideIn(project),
+  };
+}
+
+function missingIn(project: Project, { tokens }: Sorted, codeAt: CodeAt): MissingName[] {
+  return missingNames(project)
+    .map(({ name, uses }) => {
+      const closest = closestName(name, project, tokens);
+      return {
+        name,
+        closest,
+        hex: (closest && tokens.sidesOf.get(closest)?.light?.hex) || null,
+        places: uses.map(({ file, line }) => ({ file, line, code: codeAt(file, line) })),
+      };
+    })
+    .sort((a, b) => b.places.length - a.places.length);
+}
+
+function idleIn(project: Project, { tokens }: Sorted): IdleName[] {
+  return idleNames(project, tokens)
+    .flatMap((name) => {
+      const sides = tokens.sidesOf.get(name);
+      const hex = (sides?.light ?? sides?.dark)?.hex;
+      const [at] = project.byName.get(name) ?? [];
+      return hex && at ? [{ name, hex, file: at.file, line: at.line }] : [];
+    })
+    .sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+}
+
+function asideIn({ written }: Project): Pick<Palette, "aside" | "asideCount"> {
+  const all = written.flatMap(({ hex, alpha, aside, file, line }) =>
+    aside && alpha > 0 ? [{ hex, why: aside, file, line }] : [],
+  );
+  const aside = [...grouped(all, ({ hex }) => hex).values()].flatMap((same) => same.slice(0, 1));
+  return { aside, asideCount: all.length };
+}

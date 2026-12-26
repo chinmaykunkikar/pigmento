@@ -103,7 +103,7 @@ export function useKeys(options: Options): void {
       if (e.defaultPrevented) return;
       const { field } = latest.current;
       const on = document.activeElement as HTMLElement;
-      if (document.querySelector("[role=dialog],[role=menu],[data-tidy]")) return;
+      if (document.querySelector("[role=dialog],[role=menu],[data-tidy],[data-colours]")) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         field.current?.focus();

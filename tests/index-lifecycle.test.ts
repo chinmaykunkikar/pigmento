@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConfigSchema } from "@/lib/config/schema";
+import { findPalette } from "@/lib/db/queries/palettes";
 import * as schema from "@/lib/db/schema";
 import { FailureLog } from "@/lib/indexer/attempt";
 import { indexerEvents, type StageEvent } from "@/lib/indexer/events";
@@ -146,6 +147,23 @@ describe("runIndexer lifecycle", () => {
     t.db.delete(schema.pictures).run();
     await runIndexer({ db: t.db, source, config, full: false, progressWrite: () => {} });
     expect(t.db.select().from(schema.pictures).all()).toHaveLength(2);
+  });
+
+  it("reads the colours again on every run, and drops them with the project", async () => {
+    const t = makeDb();
+    const dir = makeSourceDir(["house.svg"]);
+    const source = seedSource(t.db, dir);
+    const read = async (css: string) => {
+      writeFileSync(join(dir, "app.css"), css);
+      await runIndexer({ db: t.db, source, config, full: false, progressWrite: () => {} });
+      return findPalette(t.db, source.id)?.colours.map(({ hex }) => hex);
+    };
+    expect(findPalette(t.db, source.id)).toBeNull();
+    expect(await read(".a { color: #b00020 }")).toEqual(["#b00020"]);
+    expect(await read(".a { color: #1f5ae6 }")).toEqual(["#1f5ae6"]);
+    expect(await read("")).toEqual([]);
+    t.db.delete(schema.sources).where(eq(schema.sources.id, source.id)).run();
+    expect(t.db.select().from(schema.palettes).all()).toEqual([]);
   });
 
   it("refuses to start while another run holds the sentinel", () => {

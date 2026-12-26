@@ -18,6 +18,7 @@ for (const name of ["house.svg", "bolt.svg"]) {
 mkdirSync(join(project, "icons/old"));
 copyFileSync(join(project, "icons/house.svg"), join(project, "icons/old/house.svg"));
 writeFileSync(join(project, "app.ts"), 'import "./icons/house.svg";\n');
+writeFileSync(join(project, "app.css"), ".a { color: #b00020 }\n");
 
 const tarball = packed.endsWith(".tgz")
   ? packed
@@ -65,6 +66,11 @@ try {
     ["icons/bolt.svg", "icons/house.svg", "icons/old/house.svg"],
   );
   assert.ok((await (await get("/api/stock/thumbs?sourceId=1")).arrayBuffer()).byteLength > 100);
+  const { data: palette } = await (await get("/api/colours?sourceId=1")).json();
+  assert.deepEqual(
+    palette.colours.map(({ hex, kind }) => [hex, kind]),
+    [["#b00020", "once"]],
+  );
   const { data: sets } = await (await get("/api/tidy?sourceId=1")).json();
   const saved = await fetch(`http://127.0.0.1:${PORT}/api/tidy`, {
     method: "POST",
