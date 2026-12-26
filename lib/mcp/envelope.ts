@@ -1,9 +1,5 @@
 export type ErrorCode =
-  | "not_indexed"
-  | "index_failed"
-  | "invalid_input"
-  | "unsupported"
-  | "internal";
+  "not_indexed" | "index_failed" | "invalid_input" | "unsupported" | "internal";
 
 export type Err = { ok: false; code: ErrorCode; message: string; remedy: string };
 
