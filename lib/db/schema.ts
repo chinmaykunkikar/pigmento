@@ -8,6 +8,7 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+import type { Palette } from "../colour/palette";
 
 export const sources = sqliteTable(
   "sources",
@@ -109,6 +110,13 @@ export const decisions = sqliteTable(
   },
   (t) => [uniqueIndex("decisions_source_hash_uq").on(t.sourceId, t.hash)],
 );
+
+export const palettes = sqliteTable("palettes", {
+  sourceId: integer("source_id")
+    .primaryKey()
+    .references(() => sources.id, { onDelete: "cascade" }),
+  palette: text("palette", { mode: "json" }).$type<Palette>().notNull(),
+});
 
 export const indexRuns = sqliteTable(
   "index_runs",

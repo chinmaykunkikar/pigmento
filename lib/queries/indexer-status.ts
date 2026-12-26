@@ -44,6 +44,7 @@ const PIPELINE: { key: string; label: string }[] = [
   { key: "arrange", label: "Put them in order" },
   { key: "load", label: "Check the list" },
   { key: "usage-scan", label: "Find where each one is used" },
+  { key: "colours", label: "Read the colours" },
 ];
 
 const LOG_MAX = 14;

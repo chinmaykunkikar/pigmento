@@ -23,9 +23,10 @@ const WHEN_DONE = [
 
 export const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
-const section = (title: string, lines: string[]) => (lines.length > 0 ? [title, ...lines, ""] : []);
-const code = (text: string) => (text.includes("`") ? `\`\` ${text} \`\`` : `\`${text}\``);
-const at = ({ file, line }: { file: string; line: number }) => `${file}:${line}`;
+export const section = (title: string, lines: string[]) =>
+  lines.length > 0 ? [title, ...lines, ""] : [];
+export const code = (text: string) => (text.includes("`") ? `\`\` ${text} \`\`` : `\`${text}\``);
+export const at = ({ file, line }: { file: string; line: number }) => `${file}:${line}`;
 
 export function mergeBrief(project: string, sets: CopySet[]): string {
   const started = sets.filter((set) => statusOf(set) === "left");

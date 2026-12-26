@@ -1,10 +1,11 @@
 # pigmento
 
-> Do we already have this icon?
+> Do we already have this icon? And this colour?
 
-Pigmento reads every image in a codebase, so you can check for one before you
-add another. Paste an icon and it tells you whether the project already has it,
-lays yours over the closest one, and shows where that file is used.
+Pigmento reads every image and every colour in a codebase, so you can check for
+one before you add another. Paste an icon and it tells you whether the project
+already has it, lays yours over the closest one, and shows where that file is
+used. Paste a colour and it tells you which name to use.
 
 Local-first. Runs on your machine. Nothing is uploaded. The MCP server for coding
 agents (`pigmento mcp`) is local stdio only: no network listener, no remote transport.
@@ -19,6 +20,7 @@ local-first · macos · linux · windows · MIT
 - Finds exact copies by content, look-alikes by how they are drawn, and images with similar names or meanings.
 - Shows where each image is referenced in your code and styles, and which ones nothing references.
 - Walks you through the copies one set at a time. You choose which file stays, your coding agent makes the change, and Pigmento reads the code again to confirm it.
+- Reads the colours in your styles, components and theme files: which have a name, which are typed out by hand, and which are so close to a token that nobody could tell.
 - Lets coding agents run the same search before they add an icon.
 
 Icons written as code (inline SVG components) and icon packages are not indexed yet.
@@ -37,7 +39,7 @@ The index is kept in `~/.pigmento`. Pigmento doesn't write anything into your pr
 
 ## In the app
 
-One page. Every image in the project is on the left, in two tabs: **Icons**, and **Pictures** for illustrations, photos, screenshots and backgrounds.
+One page. Every image in the project is on the left, in two tabs: **Icons**, and **Pictures** for illustrations, photos, screenshots and backgrounds. A third tab, **Colours**, does the same for the colours in your code.
 
 - **Type a name.** It also finds other words for the same thing: "bin" finds `trash.svg`.
 - **Give it a picture.** Paste or drop an icon, a screenshot, or SVG or JSX code. You get a verdict and the closest files. Icons are laid over each other; drag to pull them apart. Pictures are found even after they were resized, cropped or recoloured, and shown side by side.
@@ -45,6 +47,15 @@ One page. Every image in the project is on the left, in two tabs: **Icons**, and
 - **No match?** When most of the nearest files are in one folder, Pigmento suggests saving yours there, named like the files around it.
 - **Tidy up copies.** Open the duplicates and go through them with the keyboard: `Enter` keeps the suggested file, `S` leaves a set separate. **Pick the best** settles every likely set at once, and you can still change any of them. Every line that has to change is shown before you decide. Then copy the text for your coding agent, and press **Check the code** when it is done. Whatever doesn't match yet is listed.
 - **Check what nothing references.** Copy the list and ask your agent to look into each file before anything is deleted.
+
+In **Colours**:
+
+- **Paste a colour** in any CSS form, on any tab. You see whether the project has it or one you couldn't tell apart, and the name to use for text, backgrounds and borders. **See where it's used** adds the lines of code and what the name turns into in dark mode.
+- **See what drifted.** Colours typed by hand that are almost a token are listed with the token beside them. Untick any you want to keep, press **Merge them**, and paste the plan to your coding agent.
+- **Worth fixing** lists names the code asks for that nothing defines, places that type out a value that has a name, and tokens with no reference.
+- **Save as a picture** keeps the whole wall as an image.
+
+It reads CSS, Sass, Less, Stylus, Tailwind, JS, TS, JSX, Vue, Svelte, Astro and HTML. Tailwind's default palette (`bg-red-500`) and colours used through a JS theme file aren't counted yet.
 
 Pigmento never changes your images or your code itself.
 

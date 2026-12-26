@@ -4,7 +4,7 @@ Approved 2026-12-24. Tokens are defined once, in `app/globals.css` under `@theme
 
 ## The idea
 
-Pigmento answers one question: do we already have this icon? The whole app is one page that goes from many to one to a comparison.
+Pigmento answers one question: do we already have this icon, picture or colour? The whole app is one page that goes from many to one to a comparison.
 
 1. **Narrow down.** Every image in the project is on the left. Typing a name or giving a picture dims the rest and brings the matches forward.
 2. **Pick.** Choosing one shows its copies, other sizes and styles, look-alikes and similar names, and where the code uses it.
@@ -16,10 +16,23 @@ It has to be usable before it is clever. Anything that slows down finding or pic
 
 An icon is one simple symbol. A picture is everything else: illustrations, photos, screenshots, banners and backgrounds. They are different questions, so they never mix.
 
-- Two tabs above the wall. Search, filters, counts and look-alikes stay inside the one that is open. Pasting an image opens the tab it belongs to.
+- They have a tab each above the wall, next to Colours. Search, filters, counts and look-alikes stay inside the one that is open. Pasting an image opens the tab it belongs to.
 - Icons are compared by shape and laid over each other. Pictures are compared as whole images, so a resized, cropped or recoloured copy is still found, and shown side by side with their dimensions and file size.
 - Say "icon" on one tab and "picture" on the other. Say "image" only when it means both.
 - `lib/match/kind.ts` decides. File size alone can't: a one-shape icon is often saved at 512px, and a detailed drawing at 72px. It will be wrong at the edges, mostly for large logos, so a search always says how many matches the other tab has.
+
+## Colours
+
+The third tab asks "Do we have this colour?" and works the same way: the wall on the left, one answer on the right.
+
+- The wall is a treemap: a tile for each colour, bigger the more it is used, grouped by family and ordered from light to dark. Pale tiles get a thin edge. What isn't part of the answer fades; nothing moves.
+- Pasting a colour on any tab opens Colours with the answer. The two colours sit side by side with no line between them, so the eye can check the claim.
+- The answer names the token to copy and says how often each name is used for text, background, border and icons. If the colour only exists see-through, in dark mode or in one theme, the title says that and there is nothing to copy.
+- Four labels, always the same words: Token, Drifting, Hard-coded, Used once. No scores and no grades.
+- "Worth fixing" lists missing names, places that skip the token, and tokens with no reference. A row that is hidden has nothing in it. Everything starts ticked; an unticked row fades only its colour, so the text stays readable.
+- "Merge them" slides each drifting colour into its token and counts what is gone. The count says nothing has changed in the code yet, and the plan is already copied.
+- Say "you can't see where one ends", not a colour distance. Say "no reference found", and that another project could still use it.
+- Labels on a swatch are pure black or white, whichever has more contrast. It is the only place that uses them.
 
 ## Colour
 
@@ -80,7 +93,7 @@ Plain and short. Say what was found and what to do next: "n8n may have it. This 
 | `Enter` | Opens an icon on the wall, copies the path of a chosen one, or the suggested place for a new one |
 | `Esc` | Goes back one step |
 | `S`, `⌫` | While tidying up: leaves a set separate, takes the last choice back |
-| `⌘V` | Checks the picture or SVG code on the clipboard |
+| `⌘V` | Checks the picture, SVG code or colour on the clipboard |
 
 Text meets WCAG AA (4.5:1). Every control has a visible focus edge and a name. Results are announced through a status line.
 

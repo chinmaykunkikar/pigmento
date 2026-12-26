@@ -4,10 +4,12 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import pLimit from "p-limit";
 import type { Config } from "../config/schema";
 import type { Db } from "../db/client";
+import { savePalette } from "../db/queries/palettes";
 import { type Asset, assets, type NewAsset, pictures, type Source, sources } from "../db/schema";
 import { type Drawing, draw } from "../match/draw";
 import { FailureLog } from "./attempt";
 import { categorize } from "./category";
+import { readColours } from "./colours";
 import { deleteMissing } from "./delete";
 import { emitStage } from "./events";
 import { hashBuffer } from "./hash";
@@ -154,6 +156,15 @@ async function runStages(opts: IndexerOptions): Promise<void> {
     const n = rebuildUsages(db, sourceId, await scanUsages(reading));
     await followMerges({ db, root: source.root, ...reading });
     return { result: n, detail: `${n} hits` };
+  });
+
+  await stage(progress, sourceId, "colours", async () => {
+    const failures = new FailureLog();
+    const palette = await readColours({ root: source.root, ignore: config.ignore, failures });
+    if (palette) savePalette(db, sourceId, palette);
+    const n = palette?.colours.length ?? 0;
+    const detail = failures.size === 0 ? `${n} colours` : `${n} colours, ${failures.summary()}`;
+    return { result: n, detail, failures: failures.sample() };
   });
 
   db.update(sources)
