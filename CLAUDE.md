@@ -237,9 +237,9 @@ Known gaps: Tailwind's default palette classes (`bg-red-500`), and uses of colou
 
 - `dependencies` is what a user's machine installs. Anything only the page needs goes in `devDependencies`, because the page ships prebuilt.
 - `sharp` and `better-sqlite3` are never copied into `dist/app`; npm installs them for the user's machine.
-- No dependency may need an install script: npm 12 blocks them, and `npx pigmento` would not start. The PR check installs with the newest npm to catch that.
+- No dependency may need an install script: npm 12 blocks them, and `npx pigmento` would not start.
 - `proxy.ts` refuses API requests from other websites and other hosts. Keep it: the API can read any project folder.
-- CI packs it and runs `scripts/smoke.mjs`: on Linux for a PR, and on Linux, Windows and macOS once it is on `master`. Publish only when the `master` run is green, and only when Chinmay says so.
+- Nothing runs on GitHub for a PR or on `master`. Before publishing, run `node scripts/smoke.mjs <package.tgz>` by hand. Publish only when Chinmay says so.
 
 ## Commands
 
