@@ -185,10 +185,11 @@ export const ANSWERS: Record<Answer["verdict"], string> = {
 };
 
 export function answerText(answer: Answer, hex: string, alpha: number, project: string): string {
-  const { verdict, colour, typedOut, name, distance, aside } = answer;
-  const places = placesUsing(colour);
+  const { verdict, colour, typedOut, name, isFaded, distance, aside } = answer;
+  const places = colour.names.find((n) => n.name === name)?.uses ?? placesUsing(colour);
+  const opacity = `${Math.round(alpha * 100)}%`;
   const used = places > 0 ? `used in ${plural(places, "place")}` : "with no reference found";
-  const only = verdict === "new" ? null : onlyWhen(colour);
+  const only = verdict === "new" || isFaded ? null : onlyWhen(colour);
   const parts: string[] = [];
   if (typedOut) {
     const typed = plural(typedOut.typed.length, "place types", "places type");
@@ -212,8 +213,9 @@ export function answerText(answer: Answer, hex: string, alpha: number, project: 
         : "You’d only notice side by side.",
     );
   }
-  if (alpha < 1) {
-    parts.push(`Yours is ${Math.round(alpha * 100)}% opaque; this compares the solid colour.`);
+  if (isFaded) parts.push(`It has the same ${opacity} opacity.`);
+  else if (alpha < 1) {
+    parts.push(`Yours is ${opacity} opaque; this compares the solid colour.`);
   }
   if (aside) {
     parts.push(

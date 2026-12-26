@@ -21,7 +21,7 @@ local-first · macos · linux · windows · MIT
 - Shows where each image is referenced in your code and styles, and which ones nothing references.
 - Walks you through the copies one set at a time. You choose which file stays, your coding agent makes the change, and Pigmento reads the code again to confirm it.
 - Reads the colours in your styles, components and theme files: which have a name, which are typed out by hand, and which are so close to a token that nobody could tell.
-- Lets coding agents run the same search before they add an icon.
+- Lets coding agents ask the same questions before they add an icon or type a colour.
 
 Icons written as code (inline SVG components) and icon packages are not indexed yet.
 
@@ -67,7 +67,13 @@ Connect Pigmento to your agent as an MCP server. For Claude Code:
 claude mcp add pigmento -- npx -y pigmento mcp
 ```
 
-It has one tool, `find_similar_asset`: given an image file, it returns a verdict (`same`, `near`, `drawn`, `named`, `close` or `none`) and the closest images already in the project, each with the path your code would use. When nothing matches for sure, it can also say where to save a new file and what to call it. `npx pigmento init` adds a short note to `CLAUDE.md` or `AGENTS.md` telling agents to call it before adding an icon.
+It has two tools.
+
+`find_similar_asset` takes an image file. It returns a verdict (`same`, `near`, `drawn`, `named`, `close` or `none`) and the closest images already in the project, each with the path your code would use. When nothing matches for sure, it can also say where to save a new file and what to call it.
+
+`find_colour` takes a colour value and what it is for: text, a background, a border or an icon. It returns the name to write, where that name is defined, what it turns into in dark mode, and a real line that uses it, so the agent writes it the way your code does. When no name fits for sure it says so and gives none.
+
+`npx pigmento init` adds a short note to `CLAUDE.md` or `AGENTS.md` telling agents to call them before they add an icon or type a colour.
 
 ## Stack
 
