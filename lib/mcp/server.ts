@@ -54,7 +54,7 @@ function progressForwarder(extra: ProgressExtra) {
   };
 }
 
-const SERVER_INSTRUCTIONS = `pigmento knows every icon and image file in this repository. Before adding a new icon or image, call find_similar_asset with its path to check whether the repo already has one like it, and reuse that file if so.
+const SERVER_INSTRUCTIONS = `pigmento knows every icon and image file in this repository. Before adding a new icon or image, call find_similar_asset with its path to check whether the repo already has one like it, and reuse that file if so, with the path in writeAs when there is one. If you do add the file, save it where ifNew says.
 The tool is read-only. The first call on an unindexed repo runs a synchronous full index and may take a while; if a call times out, retry and the index resumes.`;
 
 export function buildServer(): McpServer {
@@ -102,7 +102,7 @@ export function buildServer(): McpServer {
     "find_similar_asset",
     {
       title: "Find similar asset",
-      description: `Find out whether the repo already has an icon or image like this one. Icons are compared by shape, photos and illustrations as whole images. Returns a verdict (same, near, drawn, named, close, none) and the closest files, best first. usageCount is lines that use that exact file; maybeUsageCount is lines that name it but could mean another file. ${FIRST_CALL}`,
+      description: `Find out whether the repo already has an icon or image like this one. Icons are compared by shape, photos and illustrations as whole images. Returns a verdict (same, near, drawn, named, close, none) and the closest files, best first. usageCount is lines that use that exact file; maybeUsageCount is lines that name it but could mean another file. writeAs is the path as this repo's code writes it, or null when the code uses relative paths or has no example. When there is no sure match, ifNew says where the nearest files suggest saving a new one, or is null when they don't agree. ${FIRST_CALL}`,
       inputSchema: {
         path: z.string().describe("path to an image file inside the repo or OS temp dir"),
         topN: z.number().int().min(1).max(50).optional().describe("max results (default 10)"),

@@ -8,7 +8,13 @@ import { getSource, listSources } from "@/lib/db/queries/sources";
 import type { Source } from "@/lib/db/schema";
 import { runIndexer } from "@/lib/indexer/run";
 import { isAllowedExt } from "@/lib/match/ext";
-import { PictureProblem, type Problem, type RankedImage, rankMatches } from "@/lib/match/find";
+import {
+  type NewFile,
+  PictureProblem,
+  type Problem,
+  type RankedImage,
+  rankMatches,
+} from "@/lib/match/find";
 import type { VerdictKind } from "@/lib/match/verdict";
 import { runInit } from "@/lib/mcp/init";
 import { readToolLogTail } from "@/lib/mcp/log";
@@ -130,6 +136,9 @@ program
     }
     out(headline(found.verdict, source.label));
     for (const m of found.matches) out(row(m));
+    const [first] = found.matches;
+    if (first?.writeAs && found.verdict !== "none") out(`\nWrite it as ${first.writeAs}`);
+    if (found.ifNew) out(`\n${newFileText(found.ifNew)}`);
   });
 
 program
@@ -194,6 +203,12 @@ function headline(verdict: VerdictKind, project: string): string {
   if (verdict === "near") return `${project} has one very like it`;
   if (verdict === "none") return `No clear match in ${project}. Closest files:`;
   return `${project} may have it`;
+}
+
+function newFileText(file: NewFile): string {
+  if ("folder" in file) return `If you add it, save it in ${file.folder}`;
+  const written = file.writeAs ? ` and write it as ${file.writeAs}` : "";
+  return `If you add it, save it as ${file.saveAs}${written}`;
 }
 
 function row({ score, usageCount, maybeUsageCount, relPath }: RankedImage): string {

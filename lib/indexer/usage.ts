@@ -6,6 +6,7 @@ import { classifyLine, initialBlockState, syntaxFor } from "./comment-detect";
 import { forwardSlashes, relativePath } from "./paths";
 import { createPinner, type ImageFile } from "./pin";
 import { createReferenceMatcher } from "./reference-match";
+import { writtenAs } from "./written-path";
 
 const CODE_GLOB =
   "**/*.{ts,tsx,js,jsx,mjs,cjs,vue,svelte,astro,html,htm,css,scss,sass,less,styl,json,md,mdx,yml,yaml}";
@@ -20,6 +21,7 @@ export type UsageHit = {
   snippet: string;
   commented: boolean;
   sure: boolean;
+  written: string | null;
 };
 
 type ScanOpts = {
@@ -85,10 +87,10 @@ export async function scanUsages(opts: ScanOpts): Promise<UsageHit[]> {
             }
             const unsureHere = new Set<number>();
             for (const h of hits) {
-              const { assets: meant, sure } = pin(
-                { codeFile, previous: lines[i - 1] ?? "", line, index: h.reference.index },
-                h.reference.name,
-              );
+              const { name, index, length } = h.reference;
+              const mention = { codeFile, previous: lines[i - 1] ?? "", line, index };
+              const { assets: meant, sure } = pin(mention, name);
+              const written = sure ? writtenAs(mention, length) : null;
               for (const a of meant) {
                 if (!sure && !h.commented) {
                   const n = unsurePerAsset.get(a.id) ?? 0;
@@ -105,6 +107,7 @@ export async function scanUsages(opts: ScanOpts): Promise<UsageHit[]> {
                   snippet: line.trim().slice(0, 200),
                   commented: h.commented,
                   sure,
+                  written,
                 });
               }
             }

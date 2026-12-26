@@ -45,6 +45,12 @@ Square corners. One-pixel `border` lines between regions. Chosen and focused thi
 - Pointing at an icon enlarges it where it is. Neighbours move aside by less than half a cell, so the icon under the pointer never changes. The name, folder and number of uses appear on the line below, never over the icons.
 - Up to 160 matches open as tiles that fly from their place on the wall. More than that stay lit on the wall.
 
+## Paths
+
+- The path under a file's name is the one `Enter` copies: the way the code writes it. If that differs from where the file is, the file's own path comes further down with its own link.
+- A new file gets one suggested place, with the reason in one line ("6 of the 10 nearest SVG files without colour are in this folder"). If the neighbours don't agree, say nothing.
+- "Copied" appears only on the control whose path was copied.
+
 ## Tidying up copies
 
 A round over the whole page, one set at a time. The user decides, their agent changes the code, Pigmento reads it again.
@@ -71,7 +77,7 @@ Plain and short. Say what was found and what to do next: "n8n may have it. This 
 |---|---|
 | Any letter, `⌘K` | Goes to the search field |
 | Arrows | Move between icons or tiles |
-| `Enter` | Opens an icon on the wall, copies the path of a chosen one |
+| `Enter` | Opens an icon on the wall, copies the path of a chosen one, or the suggested place for a new one |
 | `Esc` | Goes back one step |
 | `S`, `⌫` | While tidying up: leaves a set separate, takes the last choice back |
 | `⌘V` | Checks the picture or SVG code on the clipboard |

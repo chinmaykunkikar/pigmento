@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Kind } from "@/lib/match/kind";
+import { learnWays, type Spell } from "@/lib/match/ways";
 import type { Db } from "../client";
 import { assets, pictures, usages } from "../schema";
 import { listDecisions } from "./decisions";
@@ -7,6 +8,7 @@ import { listDecisions } from "./decisions";
 export type StockImage = {
   id: number;
   path: string;
+  written: string | null;
   hash: string;
   size: number;
   width: number | null;
@@ -43,6 +45,7 @@ export function listStock(db: Db, sourceId: number): StockImage[] {
       .filter(({ keep }) => keep === null)
       .map(({ hash, copies }) => [hash, copies]),
   );
+  const spell = projectWay(db, sourceId);
   return db
     .select({
       id: assets.id,
@@ -64,7 +67,24 @@ export function listStock(db: Db, sourceId: number): StockImage[] {
     .where(eq(assets.sourceId, sourceId))
     .orderBy(asc(assets.relPath))
     .all()
-    .map((image) => ({ ...image, apart: apart.get(image.hash)?.includes(image.path) ?? false }));
+    .map((image) => ({
+      ...image,
+      written: spell(image.path),
+      apart: apart.get(image.hash)?.includes(image.path) ?? false,
+    }));
+}
+
+export function projectWay(db: Db, sourceId: number): Spell {
+  const lines = db
+    .select({ image: assets.relPath, code: usages.relPath, written: usages.written })
+    .from(usages)
+    .innerJoin(assets, eq(assets.id, usages.assetId))
+    .where(and(eq(usages.sourceId, sourceId), eq(usages.sure, true), eq(usages.commented, false)))
+    .orderBy(asc(usages.relPath), asc(usages.line))
+    .all();
+  return learnWays(
+    lines.flatMap(({ written, ...line }) => (written ? [{ ...line, written }] : [])),
+  );
 }
 
 export function listThumbs(db: Db, sourceId: number): { id: number; thumb: Buffer }[] {
@@ -81,6 +101,7 @@ export function listPackedShapes(db: Db, sourceId: number) {
     .select({
       id: assets.id,
       hash: assets.contentHash,
+      path: assets.relPath,
       name: assets.name,
       kind: pictures.kind,
       shapes: pictures.shapes,

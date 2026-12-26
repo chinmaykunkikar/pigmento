@@ -1,5 +1,6 @@
 import type { PictureMatch } from "@/lib/match/find";
 import type { Kind } from "@/lib/match/kind";
+import type { Place } from "@/lib/match/place";
 import type { Item } from "./stock";
 import type { Group } from "./views";
 
@@ -54,6 +55,14 @@ export function matchHeadline(match: PictureMatch, project: string): Headline {
       ? `Check these nearest ${nearest}, or search by name, before you add yours.`
       : "Search by name before you add yours.";
   return { tone: "plain", title: `No clear match in ${project}`, note };
+}
+
+export function placeText({ named, agree, of, type, coloured }: Place, alone: boolean) {
+  const alike = `nearest ${type} files ${coloured ? "in colour" : "without colour"}`;
+  const nearest = agree === of ? `All ${of} ${alike}` : `${agree} of the ${of} ${alike}`;
+  const reason = `${nearest} are in this folder.`;
+  const title = alone ? "If you add it, save it here" : "Not the same? Save yours here";
+  return { title, note: named ? reason : `${reason} Give it a name yourself.` };
 }
 
 export function pickHeadline(

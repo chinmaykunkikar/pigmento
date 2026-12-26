@@ -15,6 +15,7 @@ let nextId = 1;
 function image(path: string, more: Partial<StockImage> = {}): StockImage {
   const id = nextId++;
   const rest = {
+    written: null,
     size: 10,
     width: 24,
     height: 24,
@@ -120,6 +121,7 @@ describe("laying out a view", () => {
       pale: false,
       width: 24,
       height: 24,
+      place: null,
     };
     const picture = { url: "blob:x", name: null };
     const found = layOut({ type: "check", check: { picture, match } }, "icon", context);

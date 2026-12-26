@@ -41,7 +41,8 @@ One page. Every image in the project is on the left, in two tabs: **Icons**, and
 
 - **Type a name.** It also finds other words for the same thing: "bin" finds `trash.svg`.
 - **Give it a picture.** Paste or drop an icon, a screenshot, or SVG or JSX code. You get a verdict and the closest files. Icons are laid over each other; drag to pull them apart. Pictures are found even after they were resized, cropped or recoloured, and shown side by side.
-- **Click an image** for its exact copies, other sizes and styles, look-alikes, similar names, and the lines of code that mention it. `Enter` copies its path.
+- **Click an image** for its exact copies, other sizes and styles, look-alikes, similar names, and the lines of code that mention it. `Enter` copies its path the way your code writes it, such as `~assets/icons/bell.svg`, or the file's own path where the code uses relative ones.
+- **No match?** When most of the nearest files are in one folder, Pigmento suggests saving yours there, named like the files around it.
 - **Tidy up copies.** Open the duplicates and go through them with the keyboard: `Enter` keeps the suggested file, `S` leaves a set separate. **Pick the best** settles every likely set at once, and you can still change any of them. Every line that has to change is shown before you decide. Then copy the text for your coding agent, and press **Check the code** when it is done. Whatever doesn't match yet is listed.
 - **Check what nothing references.** Copy the list and ask your agent to look into each file before anything is deleted.
 
@@ -55,7 +56,7 @@ Connect Pigmento to your agent as an MCP server. For Claude Code:
 claude mcp add pigmento -- npx -y pigmento mcp
 ```
 
-It has one tool, `find_similar_asset`: given an image file, it returns a verdict (`same`, `near`, `drawn`, `named`, `close` or `none`) and the closest images already in the project. `npx pigmento init` adds a short note to `CLAUDE.md` or `AGENTS.md` telling agents to call it before adding an icon.
+It has one tool, `find_similar_asset`: given an image file, it returns a verdict (`same`, `near`, `drawn`, `named`, `close` or `none`) and the closest images already in the project, each with the path your code would use. When nothing matches for sure, it can also say where to save a new file and what to call it. `npx pigmento init` adds a short note to `CLAUDE.md` or `AGENTS.md` telling agents to call it before adding an icon.
 
 ## Stack
 

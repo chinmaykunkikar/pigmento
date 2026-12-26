@@ -6,7 +6,7 @@ import type { Shape } from "./shape";
 import { sameWords } from "./words";
 
 const SAME = 0.05;
-const NEAR = 0.11;
+export const NEAR = 0.11;
 const SHAPE_ALONE = 0.16;
 const SHAPE_AND_NAME = 0.25;
 const KNOWN = 0.3;
@@ -31,6 +31,7 @@ export type Verdict = {
 
 export type StockShape = {
   id: number;
+  path: string;
   kind: Kind;
   hash: string;
   words: string[];
@@ -53,9 +54,13 @@ export function nearest(shapes: Shape[], stock: StockShape[]): [StockShape, numb
     .sort((a, b) => a[1] - b[1]);
 }
 
-function recognise(shapes: Shape[], known: KnownDrawing[]): KnownIcon | null {
+export function recognise(
+  shapes: Shape[],
+  known: KnownDrawing[],
+  within = KNOWN,
+): KnownIcon | null {
   let best: KnownIcon | null = null;
-  let distance = KNOWN;
+  let distance = within;
   for (const entry of known) {
     const d = gap(shapes, entry.shapes);
     if (d <= distance) [best, distance] = [entry.icon, d];

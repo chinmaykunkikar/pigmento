@@ -11,7 +11,7 @@ import type { Item, Stock, Stocks } from "@/lib/search/stock";
 import { useKeys } from "@/lib/search/useKeys";
 import { usePictureInput } from "@/lib/search/usePictureInput";
 import { type Scene, useSearch } from "@/lib/search/useSearch";
-import { matchHeadline, plural, shortProject, usesText } from "@/lib/search/wording";
+import { matchHeadline, placeText, plural, shortProject, usesText } from "@/lib/search/wording";
 import type { Stop } from "@/lib/tidy/round";
 import type { Thumbs } from "@/lib/wall/thumbs";
 import type { Wall } from "@/lib/wall/wall";
@@ -90,7 +90,7 @@ export function SearchScreen({ source, stocks }: Props) {
   const stock = stocks[scene.kind];
   const urlOf = useThumbUrls(thumbs.data);
   const { copied, copy: copyText } = useCopying(setSpoken);
-  const copy = useCallback((item: Item) => copyText(item.path), [copyText]);
+  const copy = useCallback((item: Item) => copyText(item.written), [copyText]);
   const sets = useSets(source.id).data;
   useCarriedMerges(source.id, sets);
   const [tidying, setTidying] = useState<Stop | null>(null);
@@ -110,14 +110,26 @@ export function SearchScreen({ source, stocks }: Props) {
     void search.check(picture);
     focusField();
   });
-  useKeys({ field, wall, stock, search, copy, say });
-
   const { view, chosen } = scene;
+  const place = view.type === "check" && !chosen ? view.check.match.place : null;
+  useKeys({
+    field,
+    wall,
+    stock,
+    search,
+    copy,
+    copyPlace: place ? () => copyText(place.path) : null,
+    say,
+  });
+
   useEffect(() => {
     if (view.type !== "check") return;
     const headline = matchHeadline(view.check.match, project).title;
-    setSpoken(chosen ? `${headline}. ${chosen.path}. Press Enter to copy the path.` : headline);
-  }, [view, chosen, project]);
+    const suggested = place && placeText(place, true);
+    const about = suggested && `${suggested.title}: ${place.path}. ${suggested.note}`;
+    const path = chosen ? `${chosen.written}.` : about;
+    setSpoken(path ? `${headline}. ${path} Press Enter to copy the path.` : headline);
+  }, [view, chosen, place, project]);
 
   return (
     <ThumbUrls value={urlOf}>
@@ -207,7 +219,7 @@ export function SearchScreen({ source, stocks }: Props) {
             checking={search.checking}
             copied={copied}
             origin={origin}
-            onCopy={() => chosen && copy(chosen)}
+            onCopyText={copyText}
             onOpen={search.pick}
             onTidy={setTidying}
             say={setSpoken}

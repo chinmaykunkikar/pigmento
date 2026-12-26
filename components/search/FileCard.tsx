@@ -1,7 +1,5 @@
 "use client";
 
-import { Fragment } from "react";
-import { cn } from "@/lib/cn";
 import type { UsageRow } from "@/lib/db/queries/stock";
 import { useUsages } from "@/lib/queries/stock";
 import type { Item } from "@/lib/search/stock";
@@ -10,7 +8,7 @@ import { maybeText, plural } from "@/lib/search/wording";
 import { type Status, statusOf } from "@/lib/tidy/status";
 import { formatBytes } from "@/lib/time";
 import { TextLink } from "../tidy/parts";
-import { Key } from "./Matches";
+import { CopyButton, CopyLink, LongPath } from "./CopyPath";
 import type { PanelProps } from "./Panel";
 
 const SHOWN = 8;
@@ -24,26 +22,20 @@ const TIDY_TEXT: Record<Status, { note: string; link: string }> = {
   separate: { note: "Separate on purpose. ", link: "Change it" },
 };
 
-type Props = Pick<PanelProps, "stock" | "sets" | "copied" | "onCopy" | "onOpen" | "onTidy"> & {
+type Props = Pick<PanelProps, "stock" | "sets" | "copied" | "onCopyText" | "onOpen" | "onTidy"> & {
   item: Item;
   opened: boolean;
 };
 
-export function FileCard({ item, opened, stock, sets, copied, onCopy, onOpen, onTidy }: Props) {
+export function FileCard(props: Props) {
+  const { item, opened, stock, sets, copied, onCopyText, onOpen, onTidy } = props;
+  const copying = { copied, onCopyText };
   const set = copiesOf(item, stock).length > 0 && sets?.find(({ hash }) => hash === item.hash);
   return (
     <>
       <div className="px-5 pt-3.5 phone:px-6 phone:pt-4.5">
         <h3 className="text-xl font-bold wrap-anywhere">{item.name}</h3>
-        <code className="mt-1.5 block font-mono text-2xs leading-snug text-text-3 wrap-anywhere">
-          {item.path.split(/(?<=\/)/).map((part, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the folders of one path never reorder
-            <Fragment key={i}>
-              {part}
-              <wbr />
-            </Fragment>
-          ))}
-        </code>
+        <LongPath path={item.written} className="mt-1.5 text-2xs text-text-3" />
         {item.kind === "picture" && item.width && item.height ? (
           <p className="mt-1.5 text-sm text-text-3 tabular-nums">
             {item.width} × {item.height}, {formatBytes(item.size)}
@@ -51,21 +43,7 @@ export function FileCard({ item, opened, stock, sets, copied, onCopy, onOpen, on
         ) : null}
       </div>
       <div className="sticky bottom-0 z-1 flex gap-1.5 bg-sunken px-5 py-3 phone:px-6 phone:pt-3.5">
-        <button
-          type="button"
-          onClick={onCopy}
-          className={cn(
-            "min-w-35 cursor-pointer bg-accent px-3.5 pt-2 pb-2.5 text-left text-base font-bold text-on-accent transition-colors duration-120 hover:bg-accent-hover",
-            copied && "bg-accent-hover",
-          )}
-        >
-          {copied ?? (
-            <>
-              Copy path
-              <Key>↵</Key>
-            </>
-          )}
-        </button>
+        <CopyButton path={item.written} {...copying} />
         {opened ? null : (
           <button
             type="button"
@@ -78,6 +56,13 @@ export function FileCard({ item, opened, stock, sets, copied, onCopy, onOpen, on
       </div>
       <div className="flex flex-col items-start gap-3 px-5 pt-1 pb-5 phone:px-6 phone:pb-6">
         <Uses item={item} />
+        {item.written !== item.path ? (
+          <div className="w-full min-w-0">
+            <h3 className="text-base font-bold">Where the file is</h3>
+            <LongPath path={item.path} className="mt-1 text-2xs" />
+            <CopyLink path={item.path} {...copying} />
+          </div>
+        ) : null}
         {set ? (
           <p className="text-sm text-text-3">
             {TIDY_TEXT[statusOf(set)].note}
