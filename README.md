@@ -55,6 +55,17 @@ In **Colours**:
 - **Worth fixing** lists names the code asks for that nothing defines, places that type out a value that has a name, and tokens with no reference.
 - **Save as a picture** keeps the whole wall as an image.
 
+**Before you merge**, run `npx pigmento check`. It compares your branch, including work you haven't committed, with the main one, and lists only what you added: values that already have a name, names nothing defines, and colours that are new to the project. Older ones are left alone. It reads the code directly, so it also works in CI:
+
+```yaml
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0
+- run: npx -y pigmento check --strict
+```
+
+`--strict` fails the job when a colour has a name or a name isn't defined. New colours are only listed.
+
 It reads CSS, Sass, Less, Stylus, Tailwind, JS, TS, JSX, Vue, Svelte, Astro and HTML. Tailwind's default palette (`bg-red-500`) and colours used through a JS theme file aren't counted yet.
 
 Pigmento never changes your images or your code itself.
@@ -73,7 +84,7 @@ It has two tools.
 
 `find_colour` takes a colour value and what it is for: text, a background, a border or an icon. It returns the name to write, where that name is defined, what it turns into in dark mode, and a real line that uses it, so the agent writes it the way your code does. When no name fits for sure it says so and gives none.
 
-`npx pigmento init` adds a short note to `CLAUDE.md` or `AGENTS.md` telling agents to call them before they add an icon or type a colour.
+`npx pigmento init` adds a short note to `CLAUDE.md` or `AGENTS.md` telling agents to call them before they add an icon or type a colour, and to run `pigmento check` when they are done.
 
 ## Stack
 
@@ -107,6 +118,7 @@ Add `codeRoots: ["../other-package"]` to look for references outside the project
 pigmento [folder]               # read a project and open the page
 pigmento match <file>           # check a file against the project you are in
 pigmento plan                   # print the merges you chose, as text for a coding agent
+pigmento check [branch]         # list the colours your branch adds that need a look
 pigmento index [--full]         # read new and changed files in every project
 pigmento status                 # list projects
 pigmento source add <folder>    # add a project without opening the page

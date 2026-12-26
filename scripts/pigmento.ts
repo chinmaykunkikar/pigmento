@@ -26,6 +26,7 @@ import { mergeBrief } from "@/lib/tidy/brief";
 import { listSets } from "@/lib/tidy/sets";
 import { isUnfinished } from "@/lib/tidy/status";
 import { version } from "@/lib/version";
+import { checkBranch } from "./check";
 import { openPage } from "./open";
 
 const out = (s: string) => process.stdout.write(`${s}\n`);
@@ -140,6 +141,14 @@ program
     if (first?.writeAs && found.verdict !== "none") out(`\nWrite it as ${first.writeAs}`);
     if (found.ifNew) out(`\n${newFileText(found.ifNew)}`);
   });
+
+program
+  .command("check [branch]")
+  .description(
+    "Check the colours your branch adds, compared with another one (default: the main one)",
+  )
+  .option("--strict", "fail when a colour has a name, or a name is not defined", false)
+  .action(checkBranch);
 
 program
   .command("plan")
