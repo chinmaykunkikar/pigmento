@@ -22,24 +22,25 @@ One page with three tabs (Icons, Pictures, Colours), approved 2026-12-24: narrow
 - Precomputed, never lazy: the indexer stores what a query needs, and the page never draws or hashes an indexed image on request.
 - WCAG AA contrast, visible focus, everything reachable by keyboard, reduced motion respected.
 
-## Stack (verified 2026-04-22; re-check current before any phase start)
+## Stack (verified 2026-12-26; re-check current before any phase start)
 
-- **Node 24 LTS**
+- **Node 24 LTS**, also the minimum for people who install it (`engines`). `@types/node` stays on 24 to match
 - **pnpm 10.33.1** (package manager)
 - **Next.js 16.5.3** App Router, TypeScript strict
-- **TypeScript 6.0.3** (no `baseUrl` in tsconfig; `paths` resolve relative to the config file)
-- **React 19.2.5**
+- **TypeScript 7.1** (no `baseUrl` in tsconfig; `paths` resolve relative to the config file)
+- **React 19.3.1**
 - **Tailwind CSS v4.3.5** (CSS-first config, no JS config file)
 - **Radix Primitives** for Dialog, DropdownMenu, ScrollArea
 - **`lucide-react`** for UI chrome icons (NOT for the indexed assets, which are user-owned)
 - **`drizzle-orm` 0.45** + **`drizzle-kit` 0.31** for SQLite access and migrations
-- **`better-sqlite3` 13** + WAL (driver under Drizzle; needs Node 22, ships its binaries)
+- **`better-sqlite3` 13** + WAL (driver under Drizzle; ships its binaries)
 - **`@tanstack/react-query` v5** for all client-side server state
 - **`zustand` 5** for UI-only client state (selection, toggles, open/closed), not React Context
 - **`sharp` 0.35** (thumbnails and shape fingerprints), **`xxhash-wasm`** (content hash)
 - **`zod` 4** (config + API validation)
 - **`commander`** (CLI), **`tsx`** (runner), **`jiti`** (TS config loader), **`p-limit`** (bounded concurrency)
-- **Biome 2.4** (lint + format, single tool)
+- **Biome 2.6** (lint + format, single tool; Markdown, CSS and SVG are left out)
+- **Vitest 5** (tests)
 
 **Version policy**: Pins above are what was current at last install. Before a new phase or major dep bump, run `npx npm-check-updates` and check `gh api /repos/:owner/:repo/dependabot/alerts`. If either shows drift, bump first and flag the delta to the user. Don't pin to what a stale plan doc says just because it's written down.
 
@@ -58,7 +59,7 @@ Do NOT add: Base Web, styled-components, emotion, styletron, CSS Modules, Vanill
 
 - **sharp on Node 24**: If libvips is installed globally via Homebrew (`brew install vips`), sharp builds from source and fails. Set `SHARP_IGNORE_GLOBAL_LIBVIPS=1 pnpm install`.
 - **pnpm approves**: pnpm 10 blocks native postinstalls by default. `package.json` declares `pnpm.onlyBuiltDependencies: ["sharp", "esbuild"]`.
-- **Security overrides**: `package.json` `pnpm.overrides` forces patched transitives: `esbuild >=0.28.1` (drizzle-kit's legacy `@esbuild-kit/*` loader), `postcss >=8.5.12` and `sharp >=0.35.0` (both pinned inside next). Revisit each when its parent updates.
+- **Security overrides**: `package.json` `pnpm.overrides` forces `esbuild >=0.28.1` for drizzle-kit's legacy `@esbuild-kit/*` loader. Remove it when drizzle-kit drops that loader.
 
 ## Styling rules (Tailwind v4)
 

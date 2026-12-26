@@ -29,7 +29,7 @@ Icons written as code (inline SVG components) and icon packages are not indexed 
 
 ## Quick start
 
-Inside any project, with [Node](https://nodejs.org) 22 or newer:
+Inside any project, with [Node](https://nodejs.org) 24 or newer:
 
 ```sh
 npx pigmento
