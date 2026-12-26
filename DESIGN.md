@@ -76,9 +76,20 @@ A round over the whole page, one set at a time. The user decides, their agent ch
 - The ending closes the gaps on the wall and counts what is gone. The count comes from reading the code again, never from what was planned.
 - No points, streaks or praise. The smaller wall is the reward.
 
+## Adding a project
+
+Pigmento finds the projects; nobody should have to type a path. One field, one list, and the first row is ready for `Enter`.
+
+- Projects beside one you already have come first, then the last used. The row says when, so the order explains itself.
+- The same field takes a path and completes it. A plain folder ends in a slash and is stepped into; a project is added.
+- Nothing is read before Pigmento knows it is a project. If the folder holds others, it says how many and lists them. If nothing says it is one, it says what it looked for. Adding it all the same takes a second click.
+- There is no name to fill in. It is the folder's name.
+
 ## Motion
 
 Everything runs at 60fps or better: only transform, opacity and canvas drawing move. Entrances take 160 to 420ms on `ease-out-expo`, exits 120ms. There are no delays before something responds. With reduced motion on, things appear in place.
+
+On the wall, one frame marks the icon under the pointer. It keeps its size and glides from icon to icon, stretching a little on the way, while the icon it leaves shrinks by as much as the next one grows. What is under the pointer is picked at once, so a click never waits for the frame.
 
 ## Words
 

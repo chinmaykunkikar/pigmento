@@ -1,5 +1,7 @@
 export const qk = {
   sources: ["sources"] as const,
+  projects: ["projects"] as const,
+  folders: (path: string) => ["folders", path] as const,
   stock: (sourceId: number) => ["stock", sourceId] as const,
   thumbs: (sourceId: number) => ["stock", sourceId, "thumbs"] as const,
   sets: (sourceId: number) => ["sets", sourceId] as const,

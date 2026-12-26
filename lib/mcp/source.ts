@@ -4,6 +4,7 @@ import type { Config } from "@/lib/config/schema";
 import { type Db, getDb } from "@/lib/db/client";
 import { findSourceByRoot, listSources } from "@/lib/db/queries/sources";
 import type { Source } from "@/lib/db/schema";
+import { requireProject } from "@/lib/find-projects";
 import { indexerEvents, type StageEvent } from "@/lib/indexer/events";
 import { runIndexer } from "@/lib/indexer/run";
 import { RunActiveError } from "@/lib/indexer/run-registry";
@@ -55,6 +56,7 @@ export async function resolveRepoSource(
 
   const existing = findSourceByRoot(db, root);
   if (existing?.lastIndexedAt) return { db, source: existing, config, coldStarted: false };
+  if (!existing) await requireProject(root);
 
   await coldStart(db, root, config, opts.onProgress);
   const source = findSourceByRoot(db, root);

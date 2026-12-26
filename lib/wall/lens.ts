@@ -4,16 +4,22 @@ const GROWN = 43;
 const FRAME = 1.16;
 const REACH = 5;
 const SHARPNESS = 2;
+const PULL = 0.05;
+const SETTLE = 55;
+const STRETCH = 0.2;
+const MOST_STRETCH = 0.16;
 
 export type Lens = {
   on: boolean;
   index: number;
   x: number;
   y: number;
+  speedX: number;
+  speedY: number;
   toX: number;
   toY: number;
   grow: number;
-  glide: boolean;
+  swell: Map<number, number>;
 };
 
 export type Placed = { x: number; y: number; size: number };
@@ -28,7 +34,63 @@ function smooth(value: number): number {
 }
 
 export function restingLens(): Lens {
-  return { on: false, index: -1, x: 0, y: 0, toX: 0, toY: 0, grow: 0, glide: false };
+  return {
+    on: false,
+    index: -1,
+    x: 0,
+    y: 0,
+    speedX: 0,
+    speedY: 0,
+    toX: 0,
+    toY: 0,
+    grow: 0,
+    swell: new Map(),
+  };
+}
+
+function ease(from: number, to: number, passed: number): number {
+  const next = to + (from - to) * Math.exp(-passed / SETTLE);
+  return Math.abs(next - to) < 0.005 ? to : next;
+}
+
+function glide(from: number, speed: number, to: number, passed: number): [number, number] {
+  const off = from - to;
+  const drive = speed + PULL * off;
+  const left = Math.exp(-PULL * passed);
+  const next = to + (off + drive * passed) * left;
+  const slowed = (speed - PULL * drive * passed) * left;
+  return Math.abs(next - to) < 0.05 && Math.abs(slowed) < 0.005 ? [to, 0] : [next, slowed];
+}
+
+function easeSwell({ swell, index }: Lens, passed: number): Map<number, number> {
+  const touched = index < 0 ? [...swell.keys()] : [...new Set([...swell.keys(), index])];
+  return new Map(
+    touched
+      .map((i): [number, number] => [i, ease(swell.get(i) ?? 0, i === index ? 1 : 0, passed)])
+      .filter(([, grown]) => grown > 0),
+  );
+}
+
+function settled(lens: Lens): Lens {
+  const swell = new Map(lens.on ? [[lens.index, 1]] : []);
+  return {
+    ...lens,
+    x: lens.toX,
+    y: lens.toY,
+    speedX: 0,
+    speedY: 0,
+    grow: lens.on ? 1 : 0,
+    swell,
+  };
+}
+
+function isStill(lens: Lens): boolean {
+  return (
+    lens.x === lens.toX &&
+    lens.y === lens.toY &&
+    lens.grow === (lens.on ? 1 : 0) &&
+    [...lens.swell].every(([index, grown]) => index === lens.index && grown === 1)
+  );
 }
 
 export function easeLens(
@@ -36,22 +98,24 @@ export function easeLens(
   passed: number,
   calm: boolean,
 ): { lens: Lens; still: boolean } {
-  const ease = (from: number, to: number, ms: number) =>
-    calm || Math.abs(to - from) < 0.005 ? to : to + (from - to) * Math.exp(-passed / ms);
-  const grown = lens.on ? 1 : 0;
-  const next = {
-    ...lens,
-    grow: ease(lens.grow, grown, 45),
-    x: lens.glide ? ease(lens.x, lens.toX, 40) : lens.toX,
-    y: lens.glide ? ease(lens.y, lens.toY, 40) : lens.toY,
-  };
-  const still = next.grow === grown && next.x === next.toX && next.y === next.toY;
-  return { lens: next, still };
+  if (calm) return { lens: settled(lens), still: true };
+  const [x, speedX] = glide(lens.x, lens.speedX, lens.toX, passed);
+  const [y, speedY] = glide(lens.y, lens.speedY, lens.toY, passed);
+  const grow = ease(lens.grow, lens.on ? 1 : 0, passed);
+  const next = { ...lens, x, y, speedX, speedY, grow, swell: easeSwell(lens, passed) };
+  return { lens: next, still: isStill(next) };
 }
 
-export function clingTo(pointer: number, middle: number, step: number): number {
-  const off = clamp((pointer - middle) / step, -0.5, 0.5);
-  return middle + step * 4 * off ** 3;
+export function aimLens(layout: WallLayout, lens: Lens, index: number): Lens {
+  const edge = (layout.size * (1 + extraOf(layout)) * FRAME) / 2 + 2;
+  const toX = clamp(layout.x[index] ?? 0, edge, layout.width - edge);
+  const toY = clamp(layout.y[index] ?? 0, edge, layout.height - edge);
+  const from = lens.grow > 0 ? lens : { ...lens, x: toX, y: toY, speedX: 0, speedY: 0 };
+  return { ...from, on: true, index, toX, toY };
+}
+
+function extraOf(layout: WallLayout): number {
+  return clamp(GROWN / layout.size - 1, 0.7, 1.8);
 }
 
 export function lensReach({ stepX, stepY }: WallLayout): number {
@@ -65,13 +129,14 @@ export function placeAround(layout: WallLayout, lens: Lens, index: number): Plac
   const [dx, dy] = [x - lens.x, y - lens.y];
   const away = Math.max(Math.abs(dx), Math.abs(dy)) / step;
   if (away >= REACH) return { x, y, size: layout.size };
-  const extra = clamp(GROWN / layout.size - 1, 0.7, 1.8);
+  const extra = extraOf(layout);
   const room = (layout.size * (1 + extra) * FRAME) / 2 + layout.size / 2 - step;
   const aside = clamp(room, 0, step * 0.48);
   const push = away < 1 ? smooth(away * 2 - 1) : clamp(1 - (away - 1) / 4, 0, 1) ** 2;
-  const size = layout.size * (1 + extra * Math.exp(-((away / 0.55) ** 2)) * lens.grow);
+  const swell = (lens.swell.get(index) ?? 0) * (1 - away / REACH);
+  const size = layout.size * (1 + extra * swell);
   const out = away > 0 ? (aside * push * lens.grow) / Math.hypot(dx, dy) : 0;
-  const edge = (size * (index === lens.index ? FRAME : 1)) / 2 + 2;
+  const edge = (size * (1 + (FRAME - 1) * swell)) / 2 + 2;
   return {
     x: clamp(x + dx * out, edge, layout.width - edge),
     y: clamp(y + dy * out, edge, layout.height - edge),
@@ -132,23 +197,34 @@ export function paintLens(layout: WallLayout, lens: Lens, paint: LensPaint): voi
     const y = (layout.y[i] ?? 0) - layout.stepY / 2 - 2;
     pen.fillRect(x, y, layout.stepX + 4, layout.stepY + 4);
   }
-  for (const i of [...near.filter((n) => n !== lens.index), lens.index]) {
-    if (i < 0) continue;
+  const swellOf = (i: number) => lens.swell.get(i) ?? 0;
+  for (const i of near.sort((a, b) => swellOf(a) - swellOf(b))) {
     const at = placeAround(layout, lens, i);
-    const framed = i === lens.index || i === paint.marked;
-    if (framed) {
-      const box = at.size * FRAME;
-      const corner = [at.x - box / 2, at.y - box / 2, box, box] as const;
-      pen.globalAlpha = 1;
-      pen.fillStyle = paper;
-      pen.fillRect(...corner);
-      pen.globalAlpha = i === lens.index ? lens.grow : 1;
-      pen.strokeStyle = ink;
-      pen.lineWidth = 2;
-      pen.strokeRect(...corner);
-    }
-    pen.globalAlpha = paint.faded(i) && !framed ? 0.13 : 1;
+    const marked = i === paint.marked;
+    pen.globalAlpha = 1;
+    if (marked) frame(pen, ink, at, [at.size * FRAME, at.size * FRAME]);
+    pen.globalAlpha = paint.faded(i) && !marked ? 0.13 + 0.87 * swellOf(i) : 1;
     paint.stamp(pen, i, at);
   }
+  pen.globalAlpha = lens.grow;
+  frame(pen, ink, lens, frameSides(layout, lens));
   pen.globalAlpha = 1;
+}
+
+function frameSides(layout: WallLayout, lens: Lens): [number, number] {
+  const side = layout.size * (1 + extraOf(layout) * lens.grow) * FRAME;
+  const across = Math.min(MOST_STRETCH, Math.abs(lens.speedX) * STRETCH);
+  const down = Math.min(MOST_STRETCH, Math.abs(lens.speedY) * STRETCH);
+  return [side * (1 + across - down / 2), side * (1 + down - across / 2)];
+}
+
+function frame(
+  pen: CanvasRenderingContext2D,
+  ink: string,
+  { x, y }: { x: number; y: number },
+  [width, height]: [number, number],
+): void {
+  pen.strokeStyle = ink;
+  pen.lineWidth = 2;
+  pen.strokeRect(x - width / 2, y - height / 2, width, height);
 }

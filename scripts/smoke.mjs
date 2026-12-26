@@ -18,6 +18,7 @@ for (const name of ["house.svg", "bolt.svg"]) {
 mkdirSync(join(project, "icons/old"));
 copyFileSync(join(project, "icons/house.svg"), join(project, "icons/old/house.svg"));
 writeFileSync(join(project, "app.ts"), 'import "./icons/house.svg";\n');
+writeFileSync(join(project, "package.json"), '{ "name": "shop" }\n');
 writeFileSync(join(project, "app.css"), ".a { color: #b00020 }\n");
 
 const tarball = packed.endsWith(".tgz")
