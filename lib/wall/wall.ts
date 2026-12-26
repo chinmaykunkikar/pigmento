@@ -1,7 +1,7 @@
 import type { Item } from "@/lib/search/stock";
 import { indexUnder, layOutWall, type WallLayout } from "./layout";
 import {
-  clingTo,
+  aimLens,
   easeLens,
   type Lens,
   type Placed,
@@ -42,6 +42,7 @@ export class Wall {
   private marked: Item | null = null;
   private lens: Lens = restingLens();
   private pointer: { x: number; y: number } | null = null;
+  private seenFrom: number;
   private frame = 0;
   private last = 0;
 
@@ -53,6 +54,7 @@ export class Wall {
     const style = getComputedStyle(document.documentElement);
     this.ink = style.getPropertyValue("--color-text").trim();
     this.paper = style.getPropertyValue("--color-surface").trim();
+    this.seenFrom = parts.scroll.scrollTop;
     this.layout = this.resize();
   }
 
@@ -166,27 +168,28 @@ export class Wall {
       this.lookAway();
       return;
     }
-    const box = this.parts.grid.getBoundingClientRect();
-    const { x, y } = this.restOf(item.index);
-    const { stepX, stepY } = this.layout;
-    const toX = this.calm ? x : clingTo(clientX - box.left, x, stepX);
-    const toY = this.calm ? y : clingTo(clientY - box.top, y, stepY);
-    this.look(item, toX, toY, false);
+    this.look(item);
   }
 
   scrolled(): void {
-    if (this.pointer) this.point(this.pointer.x, this.pointer.y);
-    else this.lookAway();
+    const moved = this.parts.scroll.scrollTop - this.seenFrom;
+    this.seenFrom += moved;
+    if (!this.pointer) {
+      this.lookAway();
+      return;
+    }
+    this.lens = { ...this.lens, y: this.lens.y + moved };
+    this.point(this.pointer.x, this.pointer.y);
   }
 
   goTo(item: Item): void {
     const { scroll } = this.parts;
-    const { x, y } = this.restOf(item.index);
+    const { y } = this.restOf(item.index);
     this.pointer = null;
     const above = y < scroll.scrollTop + 30;
     const below = y > scroll.scrollTop + scroll.clientHeight - 30;
     if (above || below) scroll.scrollTop = y - scroll.clientHeight / 2;
-    requestAnimationFrame(() => this.look(item, x, y, this.lens.on));
+    requestAnimationFrame(() => this.look(item));
   }
 
   lookAway(): void {
@@ -197,9 +200,9 @@ export class Wall {
     this.stir();
   }
 
-  private look(item: Item, toX: number, toY: number, glide: boolean): void {
+  private look(item: Item): void {
     if (this.lens.index !== item.index) this.onHover(item);
-    this.lens = { ...this.lens, on: true, index: item.index, toX, toY, glide };
+    this.lens = aimLens(this.layout, this.lens, item.index);
     this.stir();
   }
 

@@ -89,6 +89,8 @@ Pigmento finds the projects; nobody should have to type a path. One field, one l
 
 Everything runs at 60fps or better: only transform, opacity and canvas drawing move. Entrances take 160 to 420ms on `ease-out-expo`, exits 120ms. There are no delays before something responds. With reduced motion on, things appear in place.
 
+On the wall, one frame marks the icon under the pointer. It keeps its size and glides from icon to icon, stretching a little on the way, while the icon it leaves shrinks by as much as the next one grows. What is under the pointer is picked at once, so a click never waits for the frame.
+
 ## Words
 
 Plain and short. Say what was found and what to do next: "n8n may have it. This one comes closest. Check it before you add yours." Say "no reference found", never "unused": the code could load a file some other way. A project name longer than 18 characters becomes "the project" in sentences.
