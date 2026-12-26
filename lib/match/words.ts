@@ -35,7 +35,12 @@ export function meaningfulWords(name: string): string[] {
 }
 
 export function nameParts(text: string): string[] {
-  return withoutAccents(text)
+  return splitName(withoutAccents(text));
+}
+
+export function splitName(text: string): string[] {
+  return text
+    .normalize("NFC")
     .replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, "$1 $2")
     .toLowerCase()
     .split(/[^\p{L}\p{M}\p{N}\p{Emoji_Presentation}]+/u)

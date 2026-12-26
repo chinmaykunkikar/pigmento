@@ -136,7 +136,7 @@ function AskButton({ label, rows, say }: AskProps) {
       onClick={() => copy(unusedBrief(label, paths), "the list for your agent")}
       className="mt-4"
     >
-      {copied ?? "Copy the list for your agent"}
+      {copied?.done ?? "Copy the list for your agent"}
     </Act>
   );
 }

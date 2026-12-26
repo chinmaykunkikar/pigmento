@@ -7,7 +7,7 @@ const END = "<!-- pigmento:end -->";
 
 const BLOCK = `${START}
 ## Icons and images (pigmento)
-Before adding an icon or image, call find_similar_asset on the pigmento MCP server to check whether this repo already has one like it. Reuse that file if so.
+Before adding an icon or image, call find_similar_asset on the pigmento MCP server to check whether this repo already has one like it. Reuse that file if so, with the path in writeAs when there is one. If you do add the file, save it where ifNew says.
 ${END}`;
 
 export function renderBlock(): string {

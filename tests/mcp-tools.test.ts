@@ -1,4 +1,4 @@
-import { copyFileSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -84,6 +84,52 @@ describe("find_similar_asset — matches", () => {
     } finally {
       t.cleanup();
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("find_similar_asset — a file the project doesn't have", () => {
+  const drawing = (d: string) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><path d="${d}"/></svg>`;
+  const ICONS = {
+    log_out: "M4 4h8v16H4M12 12h9M18 9l3 3-3 3",
+    arrow_up: "M12 21V3M5 10l7-7 7 7",
+    arrow_down: "M12 3v18M5 14l7 7 7-7",
+  };
+
+  it("says how to write the closest file and where to save the new one", async () => {
+    const t = createTestDb();
+    const dir = mkdtempSync(join(tmpdir(), "pika-mcp-new-"));
+    const given = mkdtempSync(join(tmpdir(), "pika-mcp-given-"));
+    try {
+      mkdirSync(join(dir, "src/assets/icons"), { recursive: true });
+      for (const [name, d] of Object.entries(ICONS)) {
+        writeFileSync(join(dir, `src/assets/icons/${name}.svg`), drawing(d));
+      }
+      writeFileSync(join(dir, "src/app.vue"), '<img src="~assets/icons/log_out.svg">');
+      const source = seedSource(t.db, dir);
+      const config = ConfigSchema.parse({ codeRoots: [] });
+      await runIndexer({ db: t.db, source, config, full: true, progressWrite: () => {} });
+
+      const path = join(given, "Wide Wave (1).svg");
+      writeFileSync(path, drawing("M2 12q5-12 10 0t10 0"));
+      const r = await findSimilarAsset(t.db, source, { path });
+      expect(r).toMatchObject({
+        ok: true,
+        verdict: "none",
+        ifNew: {
+          saveAs: "src/assets/icons/wide_wave.svg",
+          writeAs: "~assets/icons/wide_wave.svg",
+        },
+      });
+      const same = join(given, "copy.svg");
+      writeFileSync(same, drawing(ICONS.arrow_up));
+      const found = await findSimilarAsset(t.db, source, { path: same });
+      expect(found).toMatchObject({ verdict: "same", ifNew: null });
+      if (found.ok) expect(found.matches[0]?.writeAs).toBe("~assets/icons/arrow_up.svg");
+    } finally {
+      t.cleanup();
+      for (const folder of [dir, given]) rmSync(folder, { recursive: true, force: true });
     }
   });
 });

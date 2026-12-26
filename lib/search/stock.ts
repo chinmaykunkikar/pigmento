@@ -11,6 +11,7 @@ import {
 } from "@/lib/match/words";
 
 export type Item = StockImage & {
+  written: string;
   index: number;
   name: string;
   title: string;
@@ -52,6 +53,7 @@ function toItem(image: StockImage, index: number): Item {
   const words = meaningfulWords(name);
   return {
     ...image,
+    written: image.written ?? image.path,
     index,
     name,
     title,

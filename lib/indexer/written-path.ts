@@ -42,6 +42,12 @@ export function writtenPaths(mention: Mention): WrittenPath[] {
   return [whole, isWhole(mention, start) ? inner : { ...inner, from: "piece" }];
 }
 
+export function writtenAs(mention: Mention, nameLength: number): string | null {
+  const from = writtenPaths(mention).at(-1)?.from;
+  if (from === "piece" || from === "web") return null;
+  return mention.line.slice(pathStart(mention), mention.index + nameLength);
+}
+
 function classify({ codeFile, previous, line, index }: Mention, start: number): WrittenPath {
   const before = line.slice(Math.max(0, start - NEAR), start);
   const text = decoded(line.slice(start, index)).replace(/\\+/g, "/");

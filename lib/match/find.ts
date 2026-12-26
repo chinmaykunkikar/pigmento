@@ -1,28 +1,34 @@
 import { basename } from "node:path";
 import type { Db } from "@/lib/db/client";
-import { listPackedShapes, listStock } from "@/lib/db/queries/stock";
+import { listPackedShapes, listStock, projectWay } from "@/lib/db/queries/stock";
 import type { Source } from "@/lib/db/schema";
 import { hashBuffer } from "@/lib/indexer/hash";
-import { unpackShapes } from "./compare";
+import { isPlain, unpackShapes } from "./compare";
 import { draw } from "./draw";
 import { extensionOf } from "./ext";
 import type { Kind } from "./kind";
 import { knownDrawings } from "./known";
+import { type Place, suggestPlace } from "./place";
 import { unpackScene } from "./scene";
+import type { Shape } from "./shape";
 import {
   judge,
   judgePicture,
+  NEAR,
   nearest,
   nearestPictures,
   type Query,
+  recognise,
   type StockShape,
   type Verdict,
   type VerdictKind,
 } from "./verdict";
+import type { Spell } from "./ways";
 import { meaningfulWords } from "./words";
 
 export const MAX_MATCH_BYTES = 10 * 1024 * 1024;
 const LIMIT = 300;
+const NEAREST = 30;
 
 export type Problem = "unreadable" | "blank" | "empty-project";
 
@@ -33,7 +39,12 @@ export class PictureProblem extends Error {
   }
 }
 
-export type PictureMatch = Verdict & { pale: boolean; width: number; height: number };
+export type PictureMatch = Verdict & {
+  pale: boolean;
+  width: number;
+  height: number;
+  place: Place | null;
+};
 
 export type Near = [id: number, gap: number][];
 
@@ -42,14 +53,17 @@ const loaded = new Map<number, { indexedAt: string | null; stock: StockShape[] }
 function stockShapes(db: Db, source: Source): StockShape[] {
   const hit = loaded.get(source.id);
   if (hit && source.lastIndexedAt && hit.indexedAt === source.lastIndexedAt) return hit.stock;
-  const stock = listPackedShapes(db, source.id).map(({ id, hash, kind, name, shapes, scene }) => ({
-    id,
-    kind: kind ?? "icon",
-    hash,
-    words: meaningfulWords(name),
-    shapes: unpackShapes(shapes),
-    scene: scene ? unpackScene(scene) : null,
-  }));
+  const stock = listPackedShapes(db, source.id).map(
+    ({ id, path, hash, kind, name, shapes, scene }) => ({
+      id,
+      path,
+      kind: kind ?? "icon",
+      hash,
+      words: meaningfulWords(name),
+      shapes: unpackShapes(shapes),
+      scene: scene ? unpackScene(scene) : null,
+    }),
+  );
   loaded.set(source.id, { indexedAt: source.lastIndexedAt, stock });
   return stock;
 }
@@ -79,7 +93,21 @@ export async function matchPicture(
   const onPlainBackground = (drawing?.shapes.length ?? 0) > 1;
   const verdict = await judgeAs(kind, onPlainBackground, query, stock);
   const { pale = false, width = 0, height = 0 } = drawing ?? {};
-  return { ...verdict, pale, width, height };
+  const place = isSure(verdict) ? null : await placeFor(name, shapes, verdict, stock);
+  return { ...verdict, pale, width, height, place };
+}
+
+async function placeFor(name: string, shapes: Shape[], { near }: Verdict, stock: StockShape[]) {
+  const inColour = (drawn: Shape[]) => drawn.some((shape) => !isPlain(shape));
+  const coloured = inColour(shapes);
+  const known = new Map(stock.map((s) => [s.id, s]));
+  const nearest = near
+    .slice(0, NEAREST)
+    .flatMap(([id]) => known.get(id) ?? [])
+    .filter((s) => inColour(s.shapes) === coloured);
+  const idea = recognise(shapes, await knownDrawings(), NEAR)?.name ?? null;
+  const toPath = ({ path }: StockShape) => path;
+  return suggestPlace({ name, idea, coloured }, nearest.map(toPath), stock.map(toPath));
 }
 
 async function judgeAs(
@@ -119,6 +147,7 @@ function toNear(ranked: [StockShape, number][]): Near {
 
 export type RankedImage = {
   relPath: string;
+  writeAs: string | null;
   name: string;
   score: number;
   via: "exact" | "shape" | "picture" | "name";
@@ -126,13 +155,15 @@ export type RankedImage = {
   maybeUsageCount: number;
 };
 
+export type NewFile = { saveAs: string; writeAs: string | null } | { folder: string };
+
 export async function rankMatches(
   db: Db,
   source: Source,
   buf: Buffer,
   name: string,
   topN: number,
-): Promise<{ verdict: VerdictKind; matches: RankedImage[] }> {
+): Promise<{ verdict: VerdictKind; matches: RankedImage[]; ifNew: NewFile | null }> {
   const found = await matchPicture(db, source, buf, name);
   const { content } = await hashBuffer(buf);
   const images = new Map(listStock(db, source.id).map((image) => [image.id, image]));
@@ -147,6 +178,7 @@ export async function rankMatches(
     return [
       {
         relPath: image.path,
+        writeAs: image.written,
         name: basename(image.path),
         score: exact ? 1 : Number(like.toFixed(2)),
         via: viaOf(exact, id === byName, found.of),
@@ -155,7 +187,12 @@ export async function rankMatches(
       },
     ];
   });
-  return { verdict: found.kind, matches: matches.slice(0, topN) };
+  const ifNew = found.place && newFile(found.place, projectWay(db, source.id));
+  return { verdict: found.kind, matches: matches.slice(0, topN), ifNew };
+}
+
+function newFile({ path, named }: Place, spell: Spell): NewFile {
+  return named ? { saveAs: path, writeAs: spell(path) } : { folder: path };
 }
 
 function viaOf(exact: boolean, byName: boolean, kind: Kind): RankedImage["via"] {

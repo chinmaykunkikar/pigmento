@@ -2,8 +2,10 @@ import { useCallback, useRef, useState } from "react";
 
 const COPIED_MS = 1400;
 
+export type Copied = { text: string; done: string };
+
 export function useCopying(say: (text: string) => void) {
-  const [copied, setCopied] = useState<string | null>(null);
+  const [copied, setCopied] = useState<Copied | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const copy = useCallback(
     async (text: string, called = text) => {
@@ -11,7 +13,7 @@ export function useCopying(say: (text: string) => void) {
         () => "Copied",
         () => "Copy failed",
       );
-      setCopied(done);
+      setCopied({ text, done });
       say(`${done} ${called}`);
       clearTimeout(timer.current);
       timer.current = setTimeout(() => setCopied(null), COPIED_MS);

@@ -20,6 +20,7 @@ type Options = {
   stock: Stock;
   search: Search;
   copy: (item: Item) => void;
+  copyPlace: (() => void) | null;
   say: (item: Item) => void;
 };
 
@@ -90,10 +91,11 @@ export function useKeys(options: Options): void {
     };
 
     const enter = (tile: HTMLElement | null) => {
-      const { stock, wall, search, copy } = latest.current;
+      const { stock, wall, search, copy, copyPlace } = latest.current;
       const item = tile ? stock.byId.get(Number(tile.dataset.tile)) : search.scene.chosen;
       if (tile && item) void search.choose(item);
       if (item) copy(item);
+      else if (copyPlace) copyPlace();
       else if (wall.current?.hovered) void search.pick(wall.current.hovered);
     };
 

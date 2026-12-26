@@ -28,6 +28,10 @@ export function colourGap(a: Shape, b: Shape): number {
   return Math.min(1, Math.sqrt(squares(a.colour, b.colour) / 9) * 2.2);
 }
 
+export function isPlain({ chroma }: Shape): boolean {
+  return chroma < 0.03;
+}
+
 function shapeGap(a: Shape, b: Shape): number {
   const outline =
     0.4 * (1 - dot(a.hog, b.hog)) +
@@ -35,7 +39,7 @@ function shapeGap(a: Shape, b: Shape): number {
     0.3 * (1 - dot(a.mask, b.mask));
   const middle = squares(a.core, b.core) / (1.2 + dot(a.core, a.core) + dot(b.core, b.core));
   const stretch = Math.min(0.3, Math.abs(a.aspect - b.aspect) * 0.35);
-  const plain = a.chroma < 0.03 || b.chroma < 0.03;
+  const plain = isPlain(a) || isPlain(b);
   return outline + stretch + middle * 0.2 + colourGap(a, b) * (plain ? 0.03 : 0.1);
 }
 

@@ -83,6 +83,7 @@ export const usages = sqliteTable(
     snippet: text("snippet").notNull(),
     commented: integer("commented", { mode: "boolean" }).notNull().default(false),
     sure: integer("sure", { mode: "boolean" }).notNull().default(false),
+    written: text("written"),
   },
   (t) => [index("usages_asset_idx").on(t.assetId), index("usages_source_idx").on(t.sourceId)],
 );

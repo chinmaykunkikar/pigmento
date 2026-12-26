@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
+import type { Copied } from "@/lib/hooks/useCopying";
 import { previewUrl } from "@/lib/search/preview";
 import type { SAMPLES } from "@/lib/search/samples";
 import type { Item, Stock } from "@/lib/search/stock";
@@ -14,6 +15,7 @@ import { Band } from "./Band";
 import { FileCard } from "./FileCard";
 import type { Spot } from "./flight";
 import { Ledger } from "./Ledger";
+import { NewFile } from "./NewFile";
 import { Overlay, STAGE } from "./Overlay";
 import { type Half, SideBySide } from "./SideBySide";
 import { Start } from "./Start";
@@ -27,9 +29,9 @@ export type PanelProps = {
   project: string;
   problem: string | null;
   checking: boolean;
-  copied: string | null;
+  copied: Copied | null;
   origin: (id: number) => Spot | null;
-  onCopy: () => void;
+  onCopyText: (text: string) => void;
   onOpen: (item: Item) => void;
   onTidy: (stop: Stop) => void;
   say: (text: string) => void;
@@ -65,6 +67,7 @@ function Answer(props: PanelProps) {
   const { scene, project, stock, origin } = props;
   const { kind, view, laid, chosen, inks } = scene;
   const halves = kind === "picture" ? halvesOf(scene) : [];
+  const place = view.type === "check" ? view.check.match.place : null;
   const box = useRef<HTMLElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: each new view starts at the top
   useLayoutEffect(() => {
@@ -106,6 +109,7 @@ function Answer(props: PanelProps) {
           Pick one on the left to {kind === "icon" ? "lay it over" : "see it next to"} yours.
         </p>
       ) : null}
+      {place ? <NewFile {...props} place={place} alone={!chosen} /> : null}
     </section>
   );
 }
